@@ -23,10 +23,10 @@ class TillsController extends ApiController
             $t = Tills::query()->first();
             $query = Tills::query();
             $query = $this->filterData($query, $t);
-            $datos = $query->join('till_types','tills.t_type_id','=','till_types.id')
-            ->select('tills.*','till_types.till_type_desc')
-            ->get();
-            return $this->showAll($datos, 'api','',200);
+            $datos = $query->join('till_types', 'tills.t_type_id', '=', 'till_types.id')
+                ->select('tills.*', 'till_types.till_type_desc')
+                ->get();
+            return $this->showAll($datos, 'api', '', 200);
         }
 
         $filters = $request->validate([
@@ -42,7 +42,7 @@ class TillsController extends ApiController
             ->when($filters['search'] ?? null, function ($q, $v) {
                 $q->where('tills.till_name', 'ilike', "%{$v}%");
             })
-            ->orderBy('tills.'.($filters['sort_by'] ?? 'id'), $filters['order'] ?? 'asc')
+            ->orderBy('tills.' . ($filters['sort_by'] ?? 'id'), $filters['order'] ?? 'asc')
             ->paginate($filters['per_page'] ?? 10)
             ->withQueryString();
 
@@ -56,7 +56,7 @@ class TillsController extends ApiController
     /**
      * Store a newly created resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
+     * @param  Request  $request
      * @return \Illuminate\Http\Response
      */
     public function store(Request $request)
@@ -79,7 +79,7 @@ class TillsController extends ApiController
     /**
      * Display the specified resource.
      *
-     * @param  \App\Models\Tills  $tills
+     * @param  int $id
      * @return \Illuminate\Http\Response
      */
     public function show(Request $request, $id)
@@ -142,29 +142,33 @@ class TillsController extends ApiController
 
     /**
      * Show the list of tills opened by the user
-     * @param \Illuminate\Http\Request $req
+     * @param Request $req
      * @param int $id
      * @return mixed
      */
-    public function showTillsByUser(Request $req, int $id){
-        try{
-            $tills = Tills::openedByPerson($id)->orderBy('tills.id')->get();
-            return $this->showAll($tills, 'api','',200);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+    public function showTillsByUser(Request $req, int $id)
+    {
+        try {
+            $tills = Tills::openedByPerson($id)
+                ->orderBy('tills.id')
+                ->get();
+            return $this->showAll($tills, 'api', '', 200);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
 
     /**
      * * Show the till amount of a specific till if the till is open
-     * @param \Illuminate\Http\Request $req
+     * @param Request $req
      * @param int $id
      * @return mixed
      */
-    public function showTillAmount(Request $req, int $id){
-        try{
+    public function showTillAmount(Request $req, int $id)
+    {
+        try {
             $till = Tills::findOrFail($id);
-            if($till->till_status == true){
+            if ($till->till_status == true) {
                 $amount = DB::select("
                     WITH apertura AS (
                         SELECT COALESCE((
@@ -203,41 +207,42 @@ class TillsController extends ApiController
                     SELECT CAST((ingresos.suma - egresos.suma) AS float) AS till_amount
                     FROM ingresos, egresos
                 ");
-                if($req->fromController == true){
+                if ($req->fromController == true) {
                     return $amount[0]->till_amount;
                 }
-                return response()->json(['till_amount'=>$amount[0]->till_amount]);
-            }else{
-                if($req->fromController == true){
+                return response()->json(['till_amount' => $amount[0]->till_amount]);
+            } else {
+                if ($req->fromController == true) {
                     return false;
                 }
-                return response()->json(['error'=>'till closed','message'=>'La caja está cerrada'],500);
+                return response()->json(['error' => 'till closed', 'message' => 'La caja está cerrada'], 500);
             }
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
 
     /**
      * * Show a list of tills filtered by till_type
-     * @param \Illuminate\Http\Request $req
+     * @param Request $req
      * @param int $id
      * @return mixed
      */
-    public function getByTypeId($id){
-        try{
+    public function getByTypeId($id)
+    {
+        try {
             $tills = Tills::where('t_type_id', $id)->get();
             return $this->showAll($tills, 200);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
 
     /**
      * Update the specified resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \App\Models\Tills  $tills
+     * @param  Request  $request
+     * @param  int  $id
      * @return \Illuminate\Http\Response
      */
     public function update(Request $request, $id)
@@ -270,7 +275,7 @@ class TillsController extends ApiController
         $till->delete();
 
         if ($request->wantsJson()) {
-            return response()->json(['message'=>'Eliminado con exito']);
+            return response()->json(['message' => 'Eliminado con exito']);
         }
 
         return back()->with('success', 'Caja eliminada con éxito');
