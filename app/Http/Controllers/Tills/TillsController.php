@@ -148,15 +148,7 @@ class TillsController extends ApiController
      */
     public function showTillsByUser(Request $req, int $id){
         try{
-            $tills = Tills::join('till_details','tills.id','=','till_details.till_id')
-            ->where('person_id', $id)
-            ->where('till_status', true)
-            ->where('td_desc', 'Apertura de Caja')
-            ->select('tills.*')
-            ->orderBy('tills.id')
-            ->orderByDesc('till_details.created_at')
-            ->distinct('tills.id')
-            ->get();
+            $tills = Tills::openedByPerson($id)->orderBy('tills.id')->get();
             return $this->showAll($tills, 'api','',200);
         }catch(\Exception $e){
             return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
