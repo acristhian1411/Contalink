@@ -73,8 +73,8 @@
         if (searchTerm.length < 3) return [];
         
         try {
-            const response = await axios.get('/api/search/providers', {
-                params: { q: searchTerm },
+            const response = await axios.get('/persons/search', {
+                params: { q: searchTerm, type: 1, limit: 8 },
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest'
                 }

@@ -8,7 +8,7 @@
     let query = '';
     
     let errors = null;
-    let searchUrl = '/api/products';
+    let searchUrl = '/products';
     let options = [
     ];
   
@@ -26,9 +26,9 @@
       
       if(event && event.target && event.target.value) {
         query = event.target.value;
-        searchUrl = `api/products?product_name=${query}&product_barcode=${query}`;
+        searchUrl = `/products?product_name=${encodeURIComponent(query)}&product_barcode=${encodeURIComponent(query)}`;
       }else{
-        searchUrl = `api/products`;
+        searchUrl = '/products';
       }
       axios.get(`${searchUrl}`).then((response) => {
         options = response.data.data.map(x=>({...x,quantity:"1"}));

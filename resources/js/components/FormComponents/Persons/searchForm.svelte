@@ -22,8 +22,8 @@
             'Accept': 'application/json',
             'Content-Type': 'application/json'
         }
-        axios.get(`/api/search/persons-by-type/${type}`,{
-            params:{q:search_param},
+        axios.get(`/persons/search-by-type/${type}`,{
+            params:{search:search_param},
             headers: apiHeaders
     }).then((response) => {
             data = response.data.data;

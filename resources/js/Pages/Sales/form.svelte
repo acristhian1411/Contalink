@@ -125,7 +125,7 @@
 
         clientsLoading = true;
         try {
-            const response = await axios.get("/api/search/clients", {
+            const response = await axios.get("/persons/search", {
                 params: { q: term.trim(), type: 2, limit: 8 },
                 headers: { "X-Requested-With": "XMLHttpRequest" },
             });
@@ -182,7 +182,7 @@
         productsLoading = true;
         showProductResults = true;
         try {
-            const response = await axios.get("/api/products", {
+            const response = await axios.get("/products", {
                 params: { product_name: term.trim(), product_barcode: term.trim() },
                 headers: { "X-Requested-With": "XMLHttpRequest" },
             });

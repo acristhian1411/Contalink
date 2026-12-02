@@ -30,7 +30,7 @@
 	let total_items;
 	let current_page = 1;
 	let items_per_page = '10';
-	let url = `/api/roles?`;
+	let url = `/roles?`;
 
 	function updateData() {
 		fetchData(current_page, items_per_page, orderBy, sort);

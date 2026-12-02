@@ -13,7 +13,7 @@
     onMount(async () => {
         // selectedRole = role[0] ? role[0] : '';
         try {
-            const response = await axios.get('/api/roles');
+            const response = await axios.get('/roles');
             roles = response.data.data;
         } catch (error) {
             console.error('Error al cargar roles:', error);
@@ -28,7 +28,7 @@
         }
 
         try {
-            const response = await axios.post(`/api/users/${userId}/assign-role`, {
+            const response = await axios.post(`/users/${userId}/assign-role`, {
                 role: selectedRole
             });
             message = response.data.message;

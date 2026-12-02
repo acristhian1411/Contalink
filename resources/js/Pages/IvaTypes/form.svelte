@@ -37,7 +37,7 @@
 	function handleCreateObject() {
 		
 		axios
-			.post(`/api/iva-types`, {
+			.post(`/iva-types`, {
 				iva_type_desc,
 				iva_type_percent
 			},config)

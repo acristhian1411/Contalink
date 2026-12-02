@@ -24,6 +24,7 @@ use App\Http\Controllers\Tills\TillsController;
 use App\Http\Controllers\TillsProcess\TillsProcessController;
 use App\Http\Controllers\Refunds\RefundsController;
 use App\Http\Controllers\Roles\RolesController;
+use App\Http\Controllers\Permissions\PermissionsController;
 use App\Http\Controllers\ProofPaypments\ProofPaymentsController;
 use App\Http\Controllers\Web\DashboardController;
 
@@ -114,6 +115,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // PERSONS MANAGEMENT (Clients, Providers, Employees)
     // ========================================
     Route::prefix('persons')->name('persons.')->group(function () {
+        Route::get('/search', [PersonsController::class, 'search'])->middleware('permission:persons.index')->name('search');
+        Route::get('/search-by-type/{type}', [PersonsController::class, 'searchPerType'])->middleware('permission:persons.index')->name('search-by-type');
+
         // Clients
         Route::get('/clients', [PersonsController::class, 'clientsIndex'])->middleware('permission:clients.index')->name('clients.index');
 
@@ -168,6 +172,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // ========================================
     Route::prefix('users')->name('users.')->group(function () {
         Route::get('/', [UsersController::class, 'index'])->middleware('permission:users.index')->name('index');
+        Route::post('/{id}/assign-role', [UsersController::class, 'assignRole'])->middleware(['permission:users.index', 'permission:users.update'])->name('assign-role');
         Route::get('/{id}', [UsersController::class, 'show'])->middleware('permission:users.show')->name('show');
         Route::post('/', [UsersController::class, 'store'])->middleware('permission:users.create')->name('store');
         Route::put('/{id}', [UsersController::class, 'update'])->middleware('permission:users.update')->name('update');
@@ -179,8 +184,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // ========================================
     Route::prefix('roles')->name('roles.')->group(function () {
         Route::get('/', [RolesController::class, 'index'])->middleware('permission:roles.index')->name('index');
-
         Route::get('/{id}', [RolesController::class, 'show'])->middleware('permission:roles.show')->name('show');
+        Route::post('/', [RolesController::class, 'store'])->middleware(['permission:roles.index', 'permission:roles.create'])->name('store');
+        Route::put('/{id}', [RolesController::class, 'update'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('update');
+        Route::delete('/{id}', [RolesController::class, 'destroy'])->middleware(['permission:roles.index', 'permission:roles.delete'])->name('destroy');
+        Route::post('/{roleId}/permissions', [RolesController::class, 'assignPermissionsToRole'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('assign-permissions');
+        Route::delete('/{roleId}/permissions', [RolesController::class, 'removePermissionsFromRole'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('remove-permissions');
+    });
+
+    Route::prefix('permissions')->name('permissions.')->middleware('permission:permissions.index')->group(function () {
+        Route::get('/not-in-role/{roleId}', [PermissionsController::class, 'showPermissionsNotContainRole'])->name('not-in-role');
+        Route::get('/{id}/roles', [PermissionsController::class, 'showPermissionsByRole'])->name('roles');
     });
 
     // ========================================

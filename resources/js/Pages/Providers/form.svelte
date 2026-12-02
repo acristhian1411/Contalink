@@ -19,8 +19,8 @@
 
 	onMount(async () => {
 		if (!staticData) {
-			try { const r = await axios.get('/api/countries'); countries = r.data.data; } catch (e) {}
-			try { const r = await axios.get('/api/cities'); cities = r.data.data; } catch (e) {}
+			try { const r = await axios.get('/countries'); countries = r.data.data; } catch (e) {}
+			try { const r = await axios.get('/cities'); cities = r.data.data; } catch (e) {}
 		}
 	});
 

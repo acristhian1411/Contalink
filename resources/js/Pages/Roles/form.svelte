@@ -37,7 +37,7 @@
 	function handleCreateObject() {
 		
 		axios
-			.post(`/api/roles`, {
+			.post(`/roles`, {
 				name,
 				guard_name
 			},config)
@@ -63,7 +63,7 @@
 	}
 	function handleUpdateObject() {
 		axios
-			.put(`/api/roles/${id}`, {
+			.put(`/roles/${id}`, {
 				name,
 				guard_name
 			},config)
