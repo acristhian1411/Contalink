@@ -52,7 +52,7 @@ abstract class WebController extends ApiController
      */
     protected function getUserTills($user): array
     {
-        if ($user->person_id) {
+        if (!is_null($user->person_id)) {
             return Tills::openedByPerson($user->person_id)
                 ->with('type')
                 ->get()

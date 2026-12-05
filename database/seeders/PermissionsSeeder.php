@@ -38,6 +38,8 @@ class PermissionsSeeder extends Seeder
         Permission::firstOrCreate(['name'=>'tills.create','guard_name'=> 'web']);
         Permission::firstOrCreate(['name'=>'tills.update','guard_name'=> 'web']);
         Permission::firstOrCreate(['name'=>'tills.destroy','guard_name'=> 'web']);
+        // permite ver todas las cajas abiertas, no solo las del usuario
+        Permission::firstOrCreate(['name'=>'tills.manage_all','guard_name'=> 'web']);
         // permissions for tilltypes
         Permission::firstOrCreate(['name'=>'tilltypes.index','guard_name'=> 'web']);
         Permission::firstOrCreate(['name'=>'tilltypes.show','guard_name'=> 'web']);
