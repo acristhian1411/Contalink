@@ -107,20 +107,22 @@ class PersonsController extends ApiController
      */
     public function index()
     {
-        try{
+        try {
             $t = Persons::query()->first();
             $query = Persons::query();
             $query = $this->filterData($query, $t);
             $datos = $query
-            ->join('person_types','person_types.id','=','persons.p_type_id')
-            ->join('countries','countries.id','=','persons.country_id')
-            ->join('cities','cities.id','=','persons.city_id')
-            ->select('persons.*','person_types.p_type_desc','countries.country_name','cities.city_name')
-            ->get();
-            return $this->showAll($datos,'api','', 200);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),
-        'message'=>'No se pudo obtener los datos'], 500);
+                ->join('person_types', 'person_types.id', '=', 'persons.p_type_id')
+                ->join('countries', 'countries.id', '=', 'persons.country_id')
+                ->join('cities', 'cities.id', '=', 'persons.city_id')
+                ->select('persons.*', 'person_types.p_type_desc', 'countries.country_name', 'cities.city_name')
+                ->get();
+            return $this->showAll($datos, 'api', '', 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => 'No se pudo obtener los datos'
+            ], 500);
         }
     }
 
@@ -133,15 +135,15 @@ class PersonsController extends ApiController
     public function store(Request $request)
     {
         $reglas = [
-            'person_fname' => $request->p_type_id != 1 ? 'required|string|max:255':'',
-            'person_lastname' => $request->p_type_id != 1 ? 'required|string|max:255':'',
+            'person_fname' => $request->p_type_id != 1 ? 'required|string|max:255' : '',
+            'person_lastname' => $request->p_type_id != 1 ? 'required|string|max:255' : '',
             'person_corpname' => 'nullable|string|max:255',
-            'person_idnumber' => $request->p_type_id != 1 ? 'required|string|max:50':'',
+            'person_idnumber' => $request->p_type_id != 1 ? 'required|string|max:50' : '',
             'person_ruc' => 'nullable|string|max:50',
-            'person_birtdate' => $request->p_type_id != 1 ? 'required|date':'',
+            'person_birtdate' => $request->p_type_id != 1 ? 'required|date' : '',
             'person_address' => 'required|string|max:255',
             'p_type_id' => 'required|integer',
-            'country_id' => 'required|integer',
+            'country_id' => 'nullable|integer',
             'city_id' => 'required|integer',
         ];
 
@@ -158,7 +160,7 @@ class PersonsController extends ApiController
             User::create([
                 'name' => $request->filled('name')
                     ? $request->name
-                    : trim($request->person_fname.' '.$request->person_lastname),
+                    : trim($request->person_fname . ' ' . $request->person_lastname),
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'person_id' => $dato->id,
@@ -166,7 +168,7 @@ class PersonsController extends ApiController
         }
 
         if ($request->wantsJson()) {
-            return response()->json(['message'=>'Registro creado con exito','data'=>$dato]);
+            return response()->json(['message' => 'Registro creado con exito', 'data' => $dato]);
         }
 
         return redirect()->back()->with('success', 'Registro creado con exito');
@@ -180,30 +182,31 @@ class PersonsController extends ApiController
      */
     public function show($id)
     {
-        try{
+        try {
             $persons = Persons::findOrFail($id)
-            ->join('person_types','person_types.id','=','persons.p_type_id')
-            ->join('countries','countries.id','=','persons.country_id')
-            ->join('cities','cities.id','=','persons.city_id')
-            ->select('persons.*','person_types.p_type_desc','countries.country_name','cities.city_name')
-            ->first();
+                ->join('person_types', 'person_types.id', '=', 'persons.p_type_id')
+                ->join('countries', 'countries.id', '=', 'persons.country_id')
+                ->join('cities', 'cities.id', '=', 'persons.city_id')
+                ->select('persons.*', 'person_types.p_type_desc', 'countries.country_name', 'cities.city_name')
+                ->first();
             $audit = $persons->audits;
-            if(request()->wantsJson()){
+            if (request()->wantsJson()) {
                 return $this->showOne($persons, $audit, 200);
             }
             return Inertia::render('Persons/show', ['persons' => $persons, 'audit' => $audit]);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
 
     //
-    public function personByType($id){
-        try{
-        $persons = Persons::where('p_type_id', $id)->get();
-        return $this->showAll($persons,'api','', 200);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+    public function personByType($id)
+    {
+        try {
+            $persons = Persons::where('p_type_id', $id)->get();
+            return $this->showAll($persons, 'api', '', 200);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
     /**
@@ -216,10 +219,10 @@ class PersonsController extends ApiController
     public function update(Request $request, $id)
     {
         $reglas = [
-            'person_fname' => $request->p_type_id != 1 ? 'required|string|max:255':'',
-            'person_lastname' => $request->p_type_id != 1 ? 'required|string|max:255':'',
+            'person_fname' => $request->p_type_id != 1 ? 'required|string|max:255' : '',
+            'person_lastname' => $request->p_type_id != 1 ? 'required|string|max:255' : '',
             'person_corpname' => 'nullable|string|max:255',
-            'person_idnumber' => $request->p_type_id != 1 ? 'required|string|max:50':'',
+            'person_idnumber' => $request->p_type_id != 1 ? 'required|string|max:50' : '',
             'person_ruc' => 'nullable|string|max:50',
             'person_birtdate' => 'required|date',
             'person_address' => 'required|string|max:255',
@@ -232,7 +235,7 @@ class PersonsController extends ApiController
         $persons->update($request->all());
 
         if ($request->wantsJson()) {
-            return response()->json(['message'=>'Registro Actualizado con exito','data'=>$persons]);
+            return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $persons]);
         }
 
         return redirect()->back()->with('success', 'Registro actualizado con exito');
@@ -246,12 +249,12 @@ class PersonsController extends ApiController
      */
     public function destroy($id)
     {
-        try{
+        try {
             $persons = Persons::find($id);
             $persons->delete();
-            return response()->json(['message'=>'Eliminado con exito']);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo eliminar los datos'],500);
+            return response()->json(['message' => 'Eliminado con exito']);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo eliminar los datos'], 500);
         }
     }
 
@@ -262,19 +265,20 @@ class PersonsController extends ApiController
         return redirect()->back()->with('success', 'Registro eliminado correctamente');
     }
 
-    public function searchPerType(Request $request, $type){
-        try{
+    public function searchPerType(Request $request, $type)
+    {
+        try {
             $person = Persons::where('p_type_id', $type)
-            ->where(function ($query) use ($request) {
-                $query->where('person_fname', 'ilike', "%$request->search%")
-                    ->orWhere('person_ruc','ilike',"%$request->search%")
-                    ->orWhere('person_idnumber','ilike',"%$request->search%")
-                    ->orWhere('person_lastname','ilike', "%$request->search%");
-            })
-            ->get();
-            return $this->showAll($person,'api','',200);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo obtener los datos'],500);
+                ->where(function ($query) use ($request) {
+                    $query->where('person_fname', 'ilike', "%$request->search%")
+                        ->orWhere('person_ruc', 'ilike', "%$request->search%")
+                        ->orWhere('person_idnumber', 'ilike', "%$request->search%")
+                        ->orWhere('person_lastname', 'ilike', "%$request->search%");
+                })
+                ->get();
+            return $this->showAll($person, 'api', '', 200);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo obtener los datos'], 500);
         }
     }
 
@@ -318,10 +322,10 @@ class PersonsController extends ApiController
             $searchTerm = $request->q;
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('persons.person_fname', 'ilike', "%{$searchTerm}%")
-                  ->orWhere('persons.person_lastname', 'ilike', "%{$searchTerm}%")
-                  ->orWhere('persons.person_corpname', 'ilike', "%{$searchTerm}%")
-                  ->orWhere('persons.person_ruc', 'ilike', "%{$searchTerm}%")
-                  ->orWhere('persons.person_idnumber', 'ilike', "%{$searchTerm}%");
+                    ->orWhere('persons.person_lastname', 'ilike', "%{$searchTerm}%")
+                    ->orWhere('persons.person_corpname', 'ilike', "%{$searchTerm}%")
+                    ->orWhere('persons.person_ruc', 'ilike', "%{$searchTerm}%")
+                    ->orWhere('persons.person_idnumber', 'ilike', "%{$searchTerm}%");
             });
 
             $limit = $request->get('limit', 20);
