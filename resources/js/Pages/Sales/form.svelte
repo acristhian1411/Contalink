@@ -33,7 +33,7 @@
     let paymentTypesProcessed = paymentTypes.map((type) => ({
         label: type.paymentTypeDesc,
         value: type.id,
-        proof_payments: type.proof_payments,
+        proof_payments: type.proofPayments ?? [],
     }));
     let paymentTypesSelected = [];
     let proofPaymentTypes = [];
@@ -68,6 +68,7 @@
         (sum, payment) => sum + (Number(payment.amount) || 0),
         0,
     );
+    $: exceedsTotal = receivedAmount > totals.total;
 
     function normalizeDetail(detail) {
         const product = detail.product || detail;
@@ -303,7 +304,7 @@
                 ),
             )
             .flatMap((type) =>
-                type.proof_payments.map((proof) => ({
+                (type.proofPayments ?? []).map((proof) => ({
                     ...existing.get(proof.id),
                     label: proof.proof_payment_desc,
                     paymentTypeDesc: type.paymentTypeDesc,
@@ -414,6 +415,14 @@
     }
 
     function handleSubmit() {
+        if (receivedAmount > totals.total) {
+            openAlerts(
+                `El monto recibido (Gs. ${money(receivedAmount)}) supera el total de la venta (Gs. ${money(totals.total)}).`,
+                "error",
+            );
+            return;
+        }
+
         form.person_id = clientId;
         form.sale_details = saleDetails.map((detail) => ({
             product_id: detail.id,
@@ -463,7 +472,8 @@
         saleDetails.length > 0 &&
         !!clientId &&
         !!form.till_id &&
-        proofPaymentTypes.length > 0;
+        proofPaymentTypes.length > 0 &&
+        !exceedsTotal;
 
     onMount(() => {
         window.addEventListener("keydown", handleKeydown);
@@ -677,6 +687,10 @@
                 </select>
                 {#if form.errors?.till_id}<p class="mt-1 text-sm text-error">
                         {form.errors.till_id}
+                    </p>{/if}
+                {#if !userTills.length}<p class="mt-1 text-sm text-warning">
+                        No tenés cajas abiertas. Abrí una caja en la sección Cajas
+                        para poder registrar ventas.
                     </p>{/if}
             </div>
         </div>
@@ -938,7 +952,7 @@
                                 class="input input-bordered input-sm w-full"
                                 type="number"
                                 min="0"
-                                step="1"
+                                step="0.01"
                                 value={payment.amount}
                                 on:input={(event) =>
                                     updatePayment(
@@ -980,6 +994,11 @@
                             >
                                 Pendiente: Gs. {money(
                                     totals.total - receivedAmount,
+                                )}
+                            </span>{/if}
+                        {#if exceedsTotal}<span class="block text-error">
+                                Excede el total en Gs. {money(
+                                    receivedAmount - totals.total,
                                 )}
                             </span>{/if}
                     </div>

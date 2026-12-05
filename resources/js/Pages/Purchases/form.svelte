@@ -51,7 +51,7 @@
     let paymentTypesProcessed = paymentTypes.map(x => ({
         label: x.paymentTypeDesc,
         value: x.id,
-        proof_payments: x.proof_payments,
+        proof_payments: x.proofPayments ?? [],
     }));
     let paymentTypesSelected = [];
     let proofPaymentTypes = [];
@@ -199,7 +199,7 @@
                     paymentTypesSelected.some((pt) => pt.value === x.id),
                 )
                 .flatMap((x) =>
-                    x.proof_payments.map((p) => ({
+                    (x.proofPayments ?? []).map((p) => ({
                         label: p.proof_payment_desc,
                         paymentTypeDesc: x.paymentTypeDesc,
                         value: p.id,
@@ -406,6 +406,10 @@
                 loading={false}
                 filterdItem={userTills}
             />
+            {#if !userTills.length}<p class="mt-1 text-sm text-warning">
+                    No tenés cajas abiertas. Abrí una caja en la sección Cajas
+                    para poder registrar compras.
+                </p>{/if}
         </div>
         <div class="col-span-4">
             <SelectMultiple

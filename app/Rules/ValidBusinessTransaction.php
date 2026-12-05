@@ -81,7 +81,7 @@ class ValidBusinessTransaction implements ValidationRule
 
             // Validate amount is reasonable
             if ($this->transactionType === 'sale') {
-                $expectedAmount = $product->product_sale_price * $quantity;
+                $expectedAmount = $product->product_selling_price * $quantity;
                 if (abs($amount - $expectedAmount) > ($expectedAmount * 0.1)) { // 10% tolerance
                     $fail("El monto en la línea " . ($index + 1) . " parece incorrecto.");
                     return;
@@ -115,9 +115,8 @@ class ValidBusinessTransaction implements ValidationRule
             return;
         }
 
-        // Allow overpayment but warn if excessive
-        if ($totalPayments > ($totalTransaction * 1.5)) {
-            $fail('El monto de los pagos parece excesivo comparado con el total.');
+        if ($totalPayments > $totalTransaction) {
+            $fail('La suma de los pagos no puede superar el total de la transacción.');
             return;
         }
     }
