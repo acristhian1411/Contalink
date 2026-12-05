@@ -187,7 +187,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{id}', [RolesController::class, 'show'])->middleware('permission:roles.show')->name('show');
         Route::post('/', [RolesController::class, 'store'])->middleware(['permission:roles.index', 'permission:roles.create'])->name('store');
         Route::put('/{id}', [RolesController::class, 'update'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('update');
-        Route::delete('/{id}', [RolesController::class, 'destroy'])->middleware(['permission:roles.index', 'permission:roles.delete'])->name('destroy');
+        Route::delete('/{id}', [RolesController::class, 'destroy'])->middleware(['permission:roles.index', 'permission:roles.destroy'])->name('destroy');
         Route::post('/{roleId}/permissions', [RolesController::class, 'assignPermissionsToRole'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('assign-permissions');
         Route::delete('/{roleId}/permissions', [RolesController::class, 'removePermissionsFromRole'])->middleware(['permission:roles.index', 'permission:roles.update'])->name('remove-permissions');
     });
@@ -286,13 +286,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Proof Payments
     Route::prefix('proof-payments')->name('proof-payments.')->group(function () {
-        Route::get('/', [ProofPaymentsController::class, 'index'])->middleware('permission:proof_payments.index')->name('index');
-        Route::post('/', [ProofPaymentsController::class, 'store'])->middleware('permission:proof_payments.create')->name('store');
-        Route::put('/{id}', [ProofPaymentsController::class, 'update'])->middleware('permission:proof_payments.update')->name('update');
-        Route::delete('/{id}', [ProofPaymentsController::class, 'destroy'])->middleware('permission:proof_payments.destroy')->name('destroy');
-        Route::get('/{payment_type_id}', [ProofPaymentsController::class, 'showByType'])->middleware('permission:proof_payments.index')->name('by-type');
-        Route::put('/{payment_type_id}/multiple', [ProofPaymentsController::class, 'updateMultiple'])->middleware('permission:proof_payments.update')->name('update.multiple');
-        Route::post('/{payment_type_id}/multiple', [ProofPaymentsController::class, 'storeMultiple'])->middleware('permission:proof_payments.create')->name('store.multiple');
+        Route::get('/', [ProofPaymentsController::class, 'index'])->middleware('permission:proofpayments.index')->name('index');
+        Route::post('/', [ProofPaymentsController::class, 'store'])->middleware('permission:proofpayments.create')->name('store');
+        Route::put('/{id}', [ProofPaymentsController::class, 'update'])->middleware('permission:proofpayments.update')->name('update');
+        Route::delete('/{id}', [ProofPaymentsController::class, 'destroy'])->middleware('permission:proofpayments.destroy')->name('destroy');
+        Route::get('/{payment_type_id}', [ProofPaymentsController::class, 'showByType'])->middleware('permission:proofpayments.index')->name('by-type');
+        Route::put('/{payment_type_id}/multiple', [ProofPaymentsController::class, 'updateMultiple'])->middleware('permission:proofpayments.update')->name('update.multiple');
+        Route::post('/{payment_type_id}/multiple', [ProofPaymentsController::class, 'storeMultiple'])->middleware('permission:proofpayments.create')->name('store.multiple');
     });
 
     // ========================================

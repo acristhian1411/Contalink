@@ -146,7 +146,7 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
 
         // Sales deletion with stock reversal
         Route::delete('/{id}', [SalesController::class, 'destroy'])
-            ->middleware('permission:sales.delete')
+            ->middleware('permission:sales.destroy')
             ->name('delete');
 
         // Sales reports
@@ -174,7 +174,7 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
 
         // Purchase deletion with stock reversal
         Route::delete('/{id}', [PurchasesController::class, 'destroy'])
-            ->middleware('permission:purchases.delete')
+            ->middleware('permission:purchases.destroy')
             ->name('delete');
 
         // Purchase reports
@@ -247,7 +247,7 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
             ->name('update');
 
         Route::delete('/{id}', [RolesController::class, 'destroy'])
-            ->middleware('permission:roles.delete')
+            ->middleware('permission:roles.destroy')
             ->name('delete');
 
         // Role permissions management
@@ -350,7 +350,7 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
             ->name('store');
 
         Route::delete('/{id}', [RefundsController::class, 'destroy'])
-            ->middleware('permission:refunds.delete')
+            ->middleware('permission:refunds.destroy')
             ->name('delete');
     });
 
