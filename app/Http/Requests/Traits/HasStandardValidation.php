@@ -210,6 +210,12 @@ trait HasStandardValidation
      */
     protected function isNumericField(string $key): bool
     {
+        // Los identificadores tipo "sale_number" o "person_idnumber" contienen
+        // "number" pero no son numericos: son codigos con prefijo.
+        if (preg_match('/(^|_)(id)?number$/', strtolower($key))) {
+            return false;
+        }
+
         $numericPatterns = ['price', 'amount', 'qty', 'quantity', 'number', 'count'];
         
         foreach ($numericPatterns as $pattern) {

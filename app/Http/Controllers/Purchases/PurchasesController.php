@@ -117,12 +117,15 @@ class PurchasesController extends WebController
                 ]))->toArray(),
             ]));
 
+            // La persona del movimiento de caja es el usuario autenticado (no el del proveedor)
+            $personId = $request->user()->person_id;
+
             foreach ($request->proofPayments as $payment) {
                 $tillDetail = (new TillDetailsController())->store(new Request([
                     'till_id' => $request->till_id,
                     'account_p_id' => 1,
                     'ref_id' => $purchase->id,
-                    'person_id' => $request->user_id,
+                    'person_id' => $personId,
                     'td_desc' => "Compra {$request->purchase_number}",
                     'td_date' => $request->purchase_date,
                     'td_type' => false,

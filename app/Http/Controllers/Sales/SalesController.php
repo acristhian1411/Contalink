@@ -106,12 +106,15 @@ class SalesController extends WebController
                 ]))->toArray(),
             ]));
 
+            // La persona del movimiento de caja es el usuario autenticado (no el del cliente)
+            $personId = $request->user()->person_id;
+
             foreach ($request->proofPayments as $payment) {
                 $tillDetail = (new TillDetailsController())->store(new Request([
                     'till_id' => $request->till_id,
                     'account_p_id' => 1,
                     'ref_id' => $sale->id,
-                    'person_id' => $request->user_id,
+                    'person_id' => $personId,
                     'td_desc' => "Venta {$request->sale_number}",
                     'td_date' => $request->sale_date,
                     'td_type' => true,

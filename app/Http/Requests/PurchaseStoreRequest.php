@@ -27,7 +27,6 @@ class PurchaseStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'user_id' => $this->foreignKeyRule('users'),
             'person_id' => $this->foreignKeyRule('persons'),
             'till_id' => $this->foreignKeyRule('tills'),
             'purchase_date' => 'required|date|before_or_equal:today',
@@ -50,8 +49,6 @@ class PurchaseStoreRequest extends FormRequest
     public function messages(): array
     {
         return array_merge($this->getStandardMessages(), [
-            'user_id.required' => 'El usuario es requerido.',
-            'user_id.exists' => 'El usuario especificado no existe.',
             'person_id.required' => 'El proveedor es requerido.',
             'person_id.exists' => 'El proveedor especificado no existe.',
             'till_id.required' => 'La caja es requerida.',
@@ -87,7 +84,7 @@ class PurchaseStoreRequest extends FormRequest
         // Ensure only allowed fields are returned
         if ($key === null) {
             return collect($validated)->only([
-                'user_id', 'person_id', 'till_id', 'purchase_date', 
+                'person_id', 'till_id', 'purchase_date',
                 'purchase_number', 'purchase_details', 'proofPayments'
             ])->toArray();
         }
