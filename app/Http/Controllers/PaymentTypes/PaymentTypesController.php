@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\PaymentTypes;
 
 use App\Models\PaymentTypes;
+use App\Models\ProofPayments;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\ApiController;
 use Inertia\Inertia;
 
@@ -87,13 +89,41 @@ class PaymentTypesController extends ApiController
     {
         try {
             $reglas = [
-                'payment_type_desc' => 'required'
+                'payment_type_desc' => 'required|string|max:255',
+                'proof_payments' => 'sometimes|array',
+                'proof_payments.*.id' => 'nullable|integer|exists:proof_payments,id',
+                'proof_payments.*.proof_payment_desc' => 'required|string|max:255',
+                'removed_proof_payment_ids' => 'sometimes|array',
+                'removed_proof_payment_ids.*' => 'integer|exists:proof_payments,id',
             ];
             $request->validate($reglas);
             $paymentTypes = PaymentTypes::findOrFail($id);
-            $paymentTypes->update($request->all());
+
+            DB::transaction(function () use ($request, $id, $paymentTypes) {
+                $paymentTypes->update(['payment_type_desc' => $request->input('payment_type_desc')]);
+
+                foreach ($request->input('proof_payments', []) as $payment) {
+                    if (empty($payment['id'])) {
+                        ProofPayments::create([
+                            'proof_payment_desc' => $payment['proof_payment_desc'],
+                            'payment_type_id' => $id,
+                        ]);
+                        continue;
+                    }
+                    ProofPayments::where('id', $payment['id'])
+                        ->where('payment_type_id', $id)
+                        ->update(['proof_payment_desc' => $payment['proof_payment_desc']]);
+                }
+
+                foreach ($request->input('removed_proof_payment_ids', []) as $removedId) {
+                    ProofPayments::where('id', $removedId)
+                        ->where('payment_type_id', $id)
+                        ->delete();
+                }
+            });
+
             if (request()->wantsJson()) {
-                return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $paymentTypes], 200);
+                return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $paymentTypes->fresh()], 200);
             }
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([

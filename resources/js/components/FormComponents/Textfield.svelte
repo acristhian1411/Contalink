@@ -11,6 +11,7 @@
     export let disabled;
     export let id
     export let onChange; // Callback para cambios en el valor
+    export let raw = false; // Si es true, no aplica formato numerico (conserva puntos y decimales)
     const dispatch = createEventDispatcher();
     function handChange(event) {
         dispatch('custom', event);
@@ -36,10 +37,15 @@
             value = maskedValue;
             if (onChange) onChange(maskedValue)
         }else{
+        if (raw) {
+            value = event.target.value; // Conserva el texto tal cual (puntos, decimales, etc.)
+            if (onChange) onChange(event.target.value);
+        }else{
         const unformattedValue = unformatNumber(event.target.value);
         value = unformattedValue; // Asigna el valor sin puntos
         if (onChange) onChange(event.target.value); 
             event.target.value = formatNumber(unformattedValue); // Muestra el valor con puntos
+        }
         }
     }
     function handleCustomInput(event) {

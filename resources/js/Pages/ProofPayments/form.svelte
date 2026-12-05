@@ -1,205 +1,152 @@
 <script>
-    import { onMount } from 'svelte';
-    import axios from 'axios';
-    import {Textfield, Autocomplete} from '@components/FormComponents';
-    import { createEventDispatcher } from 'svelte';
-    import { DeleteModal } from '@components/utilities';
+    import { createEventDispatcher } from "svelte";
+    import { Textfield } from "@components/FormComponents";
 
     const dispatch = createEventDispatcher();
-    export let payment_type_id;
+
+    export let payment_type_id = null;
     export let proof_payments = [];
-    let deleteModal = false;
-    let deleteIdx = 0;
-    let formRef;
-    let errors = null;
-    let form  
 
+    let nextKey = 1;
+    let removedIds = [];
 
-    function OpenDeleteModal(item) {
-        deleteModal = true;
+    // Normaliza las filas que llegan del padre (id => existente, id null => nueva)
+    function normalize(rows) {
+        return (rows ?? []).map((row) => ({
+            id: row.id ?? null,
+            proof_payment_desc: row.proof_payment_desc ?? "",
+            removed: row.removed ?? false,
+            _key: row._key ?? `existing-${row.id}`,
+        }));
     }
 
-    function CloseDeleteModal() {
-        deleteModal = false;
+    let payments = normalize(proof_payments);
+
+    // Sincroniza si el padre reemplaza el array (p. ej. tras una recarga)
+    $: if (proof_payments && payments.length === 0 && proof_payments.length > 0) {
+        payments = normalize(proof_payments);
     }
 
-    function OpenAlertMessage(event) {
-        dispatch('message', event.detail);
-    }
-
-    function editProofPayment(item, index) {
-        let details = proof_payments
-        details[index].proof_payment_desc = item.proof_payment_desc;
-        details[index].created = item.created ? item.created : false;
-        details[index].edited = true;
-        proof_payments = details;
-    }
-
-    function deleteProofPayment() {
-        let details = proof_payments
-        axios.delete(`/proof-payments/${details[deleteIdx].id}`).then((res) => {
-            let detail = {
-                detail: {
-                    type: 'delete',
-                    message: res.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-            getProofPayments(payment_type_id);
-            CloseDeleteModal();
-        }).catch((err) => {
-            errors = err.response.data.details ? err.response.data.details : null;
-            let detail = {
-                detail: {
-                    type: 'delete',
-                    message: err.response.data.message
-                }
-            };
-            OpenAlertMessage(detail);
+    function emitChange() {
+        dispatch("change", {
+            payments: payments.map((p) => ({
+                id: p.id,
+                proof_payment_desc: p.proof_payment_desc,
+                removed: p.removed,
+            })),
+            removedIds,
         });
     }
 
-    function getProofPayments(id) {
-        axios.get(`/proof-payments/${id}`).then((response) => {
-            
-            response.data.data.length > 0 && (
-                proof_payments = response.data.data
-            )
-        }).catch((err) => {
-            let detail = {
-                detail: {
-                    type: 'delete',
-                    message: err.response.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-        });
+    function addPayment() {
+        payments = [
+            ...payments,
+            {
+                id: null,
+                proof_payment_desc: "",
+                removed: false,
+                _key: `new-${nextKey++}`,
+            },
+        ];
+        emitChange();
     }
 
-    onMount(() => {
-        getProofPayments(payment_type_id);
-    });
-
-    function addProofPayment(item) {
-        let details = proof_payments
-        details.push(item);
-        proof_payments = details;
-    }
-
-    function removeProofPayment(item) {
-        let newItem = proof_payments
-        let itemIdx = newItem.findIndex(x => x.id === item.id);
-        if(item.created == true){
-            deleteIdx = itemIdx;
-            OpenDeleteModal();
-        }else{
-            newItem.splice(itemIdx, 1);
+    function removePayment(index) {
+        const target = payments[index];
+        if (target.id !== null && target.id !== undefined) {
+            // Fila existente: se marca para eliminar al guardar
+            payments = payments.map((p, i) =>
+                i === index ? { ...p, removed: true } : p,
+            );
+            if (!removedIds.includes(target.id)) {
+                removedIds = [...removedIds, target.id];
+            }
+        } else {
+            // Fila nueva: se quita del arreglo
+            payments = payments.filter((_, i) => i !== index);
         }
-        proof_payments = newItem;
+        emitChange();
     }
 
-
-    export function submitForm(){
-        if(proof_payments.filter(x => x.created == true && x.edited == true).length > 0){
-            handleEdit();
-        }
-        if(proof_payments.filter(x => x.created == false).length > 0){
-            handleSubmit()
-        }
+    function restorePayment(index) {
+        const target = payments[index];
+        payments = payments.map((p, i) =>
+            i === index ? { ...p, removed: false } : p,
+        );
+        removedIds = removedIds.filter((id) => id !== target.id);
+        emitChange();
     }
 
-    function handleSubmit() {
-        if(formRef){
-            // formRef.requestSubmit();
-            console.log('se supone que hace algo')
-        }
-        dispatch('submitted');
-        axios.post(`/proof-payments/${payment_type_id}/multiple`, {
-            payments: proof_payments.filter(x => x.created == false && x.edited == true).map(x => ({proof_payment_desc: x.proof_payment_desc, payment_type_id: payment_type_id}))
-        }).then((res) => {
-            let detail = {
-                detail: {
-                    type: 'success',
-                    message: res.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-            close();
-        }).catch((err) => {
-            errors = err.response.data.details ? err.response.data.details : null;
-            let detail = {
-                detail: {
-                    type: 'delete',
-                    message: err.response.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-        });
+    function handleInput(index) {
+        emitChange();
     }
-    function handleEdit() {
-        axios.put(`/proof-payments/${payment_type_id}/multiple`, {
-            payments: proof_payments.filter(x => x.created == true && x.edited == true).map(x => ({
-                id: x.id,
-                proof_payment_desc: x.proof_payment_desc, 
-                payment_type_id: payment_type_id
-            }))
-        }).then((res) => {
-            let detail = {
-                detail: {
-                    type: 'success',
-                    message: res.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-            close();
-        }).catch((err) => {
-            errors = err.response.data.details ? err.response.data.details : null;
-            let detail = {
-                detail: {
-                    type: 'delete',
-                    message: err.response.data.message
-                }
-            };
-            OpenAlertMessage(detail);
-        });
+
+    export function getState() {
+        return {
+            payments: payments.map((p) => ({
+                id: p.id,
+                proof_payment_desc: p.proof_payment_desc,
+                removed: p.removed,
+            })),
+            removedIds,
+        };
     }
 </script>
 
-{#if deleteModal == true}
-    <dialog class="modal modal-open">
-        <DeleteModal on:close={CloseDeleteModal} on:confirm={deleteProofPayment} />
-    </dialog>
-{/if}
+<div class="space-y-2">
+    <div class="flex items-center justify-between">
+        <h4 class="text-sm font-semibold opacity-80">Comprobantes</h4>
+        <button
+            class="btn btn-sm btn-primary"
+            type="button"
+            on:click={addPayment}
+        >
+            Agregar
+        </button>
+    </div>
 
-<form on:submit|preventDefault={submitForm} bind:this={formRef}>
-    <div class="grid grid-cols-12 gap-4">    
-        {#each proof_payments as item, i (item.id)}    
-            <div class="col-span-3">
-                <Textfield
-                    label="Comprobante"
-                    required={true}
-                    type="text"
-                    bind:value={item.proof_payment_desc}
-                    onChange={(event) => editProofPayment(item, i)}  
-                />
+    {#if payments.length === 0}
+        <p class="text-xs opacity-60">
+            Sin comprobantes. Usá "Agregar" para crear uno.
+        </p>
+    {/if}
 
-                {#if i == proof_payments.length - 1}
-                    <div class="col-span-3">
-                        <button class="btn btn-primary" type="button" on:click={() => addProofPayment({
-                            id: Math.random(),
-                            created: false,
-                            edited: true,
-                            proof_payment_desc: ''
-                        })}>
-                            Agregar
-                        </button>
-                    </div>
-                    {/if}
-                    <div class="col-span-3">
-                        <button class="btn btn-secondary" type="button" on:click={() => removeProofPayment(item)}>
-                            Eliminar
-                        </button>
-                    </div>
+    {#each payments as item, i (item._key)}
+        {#if !item.removed}
+            <div class="flex items-end gap-2">
+                <div class="grow">
+                    <Textfield
+                        raw={true}
+                        label="Comprobante"
+                        required={true}
+                        type="text"
+                        bind:value={item.proof_payment_desc}
+                        onChange={() => handleInput(i)}
+                    />
+                </div>
+                <button
+                    class="btn btn-secondary"
+                    type="button"
+                    on:click={() => removePayment(i)}
+                >
+                    Eliminar
+                </button>
             </div>
-        {/each}
-</form>
+        {:else}
+            <div
+                class="flex items-center justify-between rounded border border-error/40 bg-error/10 px-3 py-2 text-sm"
+            >
+                <span class="opacity-80">
+                    "{item.proof_payment_desc}" se eliminará al guardar.
+                </span>
+                <button
+                    class="btn btn-xs btn-ghost"
+                    type="button"
+                    on:click={() => restorePayment(i)}
+                >
+                    Deshacer
+                </button>
+            </div>
+        {/if}
+    {/each}
+</div>

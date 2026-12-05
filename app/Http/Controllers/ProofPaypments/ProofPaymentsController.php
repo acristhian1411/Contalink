@@ -86,7 +86,7 @@ class ProofPaymentsController extends ApiController
             )
             ->get();
             
-            return $this->showAll($proofPayments, 200);
+            return $this->showAll($proofPayments, 'api', '', 200);
         }catch(\Exception $e){
             return response()->json(['error'=>$e->getMessage(),'mesage'=>'No se pudo obtener los datos'], 400);
         }
@@ -154,14 +154,14 @@ class ProofPaymentsController extends ApiController
                 $proofPayments->update($value);
             }
             return response()->json(['message'=>'Registro actualizado con exito']);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'mesage'=>'No se pudo actualizar los datos'],500);
         }catch(\Illuminate\Validation\ValidationException $e){
             return response()->json([
-                'error'=>$e->getMessage(),
-                'message'=>'Los datos no son correctos',
-                'details' => method_exists($e, 'errors') ? $e->errors() : null 
+                'error' => $e->getMessage(),
+                'message' => 'Los datos no son correctos',
+                'details' => method_exists($e, 'errors') ? $e->errors() : null
             ],422);
+        }catch(\Exception $e){
+            return response()->json(['error'=>$e->getMessage(),'mesage'=>'No se pudo actualizar los datos'],500);
         }
     }
 
