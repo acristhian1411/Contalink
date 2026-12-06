@@ -16,23 +16,17 @@ class RoleSeeder extends Seeder
     {
         // Role::factory(10)->create();
         Role::firstOrCreate([
-            'name'=>'Root',
-            'guard_name'=>'web',
-            'created_at'=> now(), 
-            'updated_at'=> now()
+            'name' => 'Root',
+            'guard_name' => 'web'
         ]);
         Role::firstOrCreate([
-            'name'=>'Admin',
-            'guard_name'=>'web',
-            'created_at'=> now(), 
-            'updated_at'=> now()
+            'name' => 'Admin',
+            'guard_name' => 'web'
         ]);
         Role::firstOrCreate([
-            'name'=>'User',
-            'guard_name'=>'web',
-            'created_at'=> now(), 
-            'updated_at'=> now()
+            'name' => 'User',
+            'guard_name' => 'web'
         ]);
-        
+
     }
 }

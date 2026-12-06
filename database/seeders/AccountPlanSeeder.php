@@ -15,18 +15,12 @@ class AccountPlanSeeder extends Seeder
     public function run(): void
     {
         AccountPlan::firstOrCreate([
-            'id'=>0,
-            'account_desc'=>'Activo',
-            'account_code'=>'A',
-            'created_at'=> now(),
-            'updated_at'=> now()
+            'account_desc' => 'Activo',
+            'account_code' => 'A'
         ]);
         AccountPlan::firstOrCreate([
-            'id'=>1,
-            'account_desc'=>'Pasivo',
-            'account_code'=>'p',
-            'created_at'=> now(),
-            'updated_at'=> now()
+            'account_desc' => 'Pasivo',
+            'account_code' => 'p'
         ]);
     }
 }

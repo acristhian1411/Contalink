@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Persons;
 use App\Models\Cities;
+use App\Models\Countries;
 use Illuminate\Database\Seeder;
 
 class PersonSeeder extends Seeder
@@ -14,6 +15,9 @@ class PersonSeeder extends Seeder
     public function run(): void
     {
         $city = Cities::where('city_name', '=', 'Encarnación')->first();
+        // country_id es FK: tiene que existir en countries
+        $country = Countries::first();
+
         Persons::firstOrCreate(
             ['person_idnumber' => '123456789'],
             [
@@ -25,7 +29,7 @@ class PersonSeeder extends Seeder
                 'person_photo' => '',
                 'person_address' => '',
                 'p_type_id' => 0,
-                'country_id' => 0,
+                'country_id' => $country->id,
                 'city_id' => $city->id,
                 'created_at' => now(),
                 'updated_at' => now()
@@ -43,7 +47,7 @@ class PersonSeeder extends Seeder
                 'person_photo' => '',
                 'person_address' => '',
                 'p_type_id' => 0,
-                'country_id' => 0,
+                'country_id' => $country->id,
                 'city_id' => $city->id,
                 'created_at' => now(),
                 'updated_at' => now()
@@ -61,7 +65,7 @@ class PersonSeeder extends Seeder
                 'person_photo' => '',
                 'person_address' => '',
                 'p_type_id' => 0,
-                'country_id' => 0,
+                'country_id' => $country->id,
                 'city_id' => $city->id,
                 'created_at' => now(),
                 'updated_at' => now()

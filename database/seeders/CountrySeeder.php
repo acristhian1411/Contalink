@@ -7,7 +7,6 @@ use App\Models\States;
 use App\Models\Cities;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class CountrySeeder extends Seeder
 {
@@ -19,7 +18,6 @@ class CountrySeeder extends Seeder
         // Lista de países sudamericanos con sus códigos, estados y ciudades
         $data = [
             [
-                'id' => 1,
                 'country_name' => 'Argentina',
                 'country_code' => 'ARG',
                 'states' => [
@@ -31,7 +29,6 @@ class CountrySeeder extends Seeder
                 ]
             ],
             [
-                'id' => 2,
                 'country_name' => 'Brasil',
                 'country_code' => 'BRA',
                 'states' => [
@@ -43,7 +40,6 @@ class CountrySeeder extends Seeder
                 ]
             ],
             [
-                'id' => 3,
                 'country_name' => 'Chile',
                 'country_code' => 'CHL',
                 'states' => [
@@ -55,7 +51,6 @@ class CountrySeeder extends Seeder
                 ]
             ],
             [
-                'id' => 0,
                 'country_name' => 'Paraguay',
                 'country_code' => 'PRY',
                 'states' => [
@@ -67,7 +62,6 @@ class CountrySeeder extends Seeder
                 ]
             ],
             [
-                'id' => 4,
                 'country_name' => 'Colombia',
                 'country_code' => 'COL',
                 'states' => [
@@ -82,30 +76,25 @@ class CountrySeeder extends Seeder
 
         // Iterar sobre los datos y crear países, estados y ciudades
         foreach ($data as $countryData) {
-            $country = Countries::firstOrCreate([
-                'id' => $countryData['id'],
-                'country_name' => $countryData['country_name'], 
-                'country_code' => $countryData['country_code'],
-                'created_at' => now(), 
-                'updated_at' => now()
-            ]);
+            $country = Countries::firstOrCreate(
+                ['country_code' => $countryData['country_code']],
+                ['country_name' => $countryData['country_name']]
+            );
 
             foreach ($countryData['states'] as $stateData) {
                 $state = States::firstOrCreate([
-                    'state_name' => $stateData['state_name'], 
-                    'country_id' => $country->id, 
-                    'created_at' => now(), 
-                    'updated_at' => now()
+                    'state_name' => $stateData['state_name'],
+                    'country_id' => $country->id,
                 ]);
 
                 foreach ($stateData['cities'] as $cityName) {
-                    Cities::firstOrCreate([
-                        'city_name' => $cityName, 
-                        'state_id' => $state->id, 
-                        'city_code'=>'',
-                        'created_at' => now(), 
-                        'updated_at' => now()
-                    ]);
+                    Cities::firstOrCreate(
+                        [
+                            'city_name' => $cityName,
+                            'state_id' => $state->id,
+                        ],
+                        ['city_code' => '']
+                    );
                 }
             }
         }

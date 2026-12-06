@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             AccountPlanSeeder::class,
             IvaTypeSeeder::class,
             PersonTypeSeeder::class,
+            ContactTypeSeeder::class,
             PaymentTypeSeeder::class,
             ProofPaymentSeeder::class,
             MeasurementUnitsSeeder::class,
