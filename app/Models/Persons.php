@@ -48,4 +48,7 @@ class Persons extends Model implements AuditableContract
     public function sales(){
         return $this->hasMany(Sales::class, 'person_id');
     }
+    public function contacts(){
+        return $this->hasMany(PersonContact::class, 'person_id');
+    }
 }

@@ -3,7 +3,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { onMount } from 'svelte';
 	import axios from 'axios';
-	import {Textfield, Autocomplete} from '@components/FormComponents';
+	import {Textfield, Autocomplete, ContactsFields} from '@components/FormComponents';
 
 	const dispatch = createEventDispatcher();
 
@@ -14,6 +14,7 @@
 
 	let countries = staticData?.countries ?? [];
 	let cities = staticData?.cities ?? [];
+	let contactTypes = staticData?.contactTypes ?? [];
 	let country_selected = item ? { value: item.country_id, label: item.country_name } : null;
 	let city_selected = item ? { value: item.city_id, label: item.city_name } : null;
 
@@ -34,7 +35,8 @@
 		person_address: item?.person_address || '',
 		p_type_id: 1,
 		country_id: item?.country_id || '',
-		city_id: item?.city_id || ''
+		city_id: item?.city_id || '',
+		contacts: item?.contacts ?? []
 	});
 
 	function close() {
@@ -122,6 +124,8 @@
 		loading={false}
 		filterdItem={Cities()}
 	/>
+	<ContactsFields bind:contacts={form.contacts} {contactTypes} />
+
 	<div class="col-span-2 flex gap-2 mt-4">
 		<button class="btn btn-primary" type="submit" disabled={form.processing}>
 			{form.processing ? 'Guardando...' : 'Guardar'}

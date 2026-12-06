@@ -13,5 +13,9 @@ class ContactType extends Model implements AuditableContract
     use HasFactory, Auditable, SoftDeletes;
 
     protected $fillable = ['cont_type_desc'];
-    
+
+    public function personContacts()
+    {
+        return $this->hasMany(PersonContact::class, 'contact_type_id');
+    }
 }

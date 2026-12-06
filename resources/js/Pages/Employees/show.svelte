@@ -4,6 +4,7 @@
 
     export let person;
     export let audits = [];
+    export let contacts = [];
 
     function goTo(route){
         router.visit(route);
@@ -36,6 +37,27 @@
         <p class="text-1xl">{person.city_name}</p>
         <h1 class="text-xl font-bold mt-4">Tipo:</h1>
         <p class="text-1xl">{person.p_type_desc}</p>
+        <h1 class="text-xl font-bold mt-4">Contactos:</h1>
+        {#if contacts.length > 0}
+            <table class="table w-full">
+                <thead>
+                    <tr>
+                        <th class="text-center text-lg">Tipo</th>
+                        <th class="text-center text-lg">Valor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {#each contacts as contact}
+                        <tr>
+                            <td class="text-center">{contact.contact_type?.cont_type_desc ?? ''}</td>
+                            <td class="text-center">{contact.contact_value}</td>
+                        </tr>
+                    {/each}
+                </tbody>
+            </table>
+        {:else}
+            <p class="text-1xl">Sin contactos</p>
+        {/if}
     </div>
 {/if}
 {#if audits}

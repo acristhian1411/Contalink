@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Persons;
 use App\Models\Persons;
 use App\Models\Countries;
 use App\Models\Cities;
+use App\Models\ContactType;
+use App\Models\PersonContact;
 use App\Models\User;
 use Illuminate\Http\Request;
 use App\Http\Controllers\ApiController;
@@ -56,6 +58,10 @@ class PersonsController extends ApiController
         return Inertia::render($page, [
             'person' => $person,
             'audits' => $person->audits,
+            'contacts' => PersonContact::query()
+                ->with('contactType')
+                ->where('person_id', $id)
+                ->get(),
         ]);
     }
 
@@ -86,6 +92,7 @@ class PersonsController extends ApiController
                 });
             })
             ->select('persons.*', 'person_types.p_type_desc', 'countries.country_name', 'cities.city_name')
+            ->with('contacts')
             ->orderBy("persons.{$sortBy}", $order)
             ->paginate($filters['per_page'] ?? 10)
             ->withQueryString();
@@ -96,6 +103,7 @@ class PersonsController extends ApiController
             'staticData' => [
                 'countries' => Countries::all(),
                 'cities' => Cities::all(),
+                'contactTypes' => ContactType::all(),
             ],
         ]);
     }
@@ -145,6 +153,10 @@ class PersonsController extends ApiController
             'p_type_id' => 'required|integer',
             'country_id' => 'nullable|integer',
             'city_id' => 'required|integer',
+            'contacts' => 'nullable|array',
+            'contacts.*' => 'array',
+            'contacts.*.contact_type_id' => 'required|integer|exists:contact_types,id',
+            'contacts.*.contact_value' => 'required|string|max:255',
         ];
 
         if ($request->filled('email')) {
@@ -154,6 +166,8 @@ class PersonsController extends ApiController
 
         $request->validate($reglas);
         $dato = Persons::create($request->all());
+
+        $this->syncContacts($dato, $request->input('contacts', []));
 
         // Employees also create a user account when email/password are provided
         if ($request->filled('email')) {
@@ -229,16 +243,62 @@ class PersonsController extends ApiController
             'p_type_id' => 'required|integer',
             'country_id' => 'required|integer',
             'city_id' => 'required|integer',
+            'contacts' => 'nullable|array',
+            'contacts.*' => 'array',
+            'contacts.*.contact_type_id' => 'required|integer|exists:contact_types,id',
+            'contacts.*.contact_value' => 'required|string|max:255',
         ];
         $request->validate($reglas);
         $persons = Persons::findOrFail($id);
         $persons->update($request->all());
+
+        $this->syncContacts($persons, $request->input('contacts', []));
 
         if ($request->wantsJson()) {
             return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $persons]);
         }
 
         return redirect()->back()->with('success', 'Registro actualizado con exito');
+    }
+
+    /**
+     * Reemplaza los contactos de una persona por los enviados en el formulario.
+     */
+    private function syncContacts(Persons $person, array $contacts): void
+    {
+        $kept = [];
+
+        foreach ($contacts as $contact) {
+            if (empty($contact['contact_type_id']) || empty($contact['contact_value'])) {
+                continue;
+            }
+
+            $kept[] = [
+                'contact_type_id' => $contact['contact_type_id'],
+                'contact_value' => $contact['contact_value'],
+            ];
+        }
+
+        // Restaura los contactos que se mantienen para no acumular filas borradas
+        foreach ($person->contacts()->withTrashed()->get() as $existing) {
+            $stillPresent = collect($kept)->contains(fn ($c) =>
+                $c['contact_type_id'] == $existing->contact_type_id
+                && $c['contact_value'] === $existing->contact_value
+            );
+
+            if ($stillPresent) {
+                if ($existing->trashed()) {
+                    $existing->restore();
+                }
+                continue;
+            }
+
+            $existing->delete();
+        }
+
+        foreach ($kept as $contact) {
+            $person->contacts()->firstOrCreate($contact);
+        }
     }
 
     /**

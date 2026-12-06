@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { useForm } from '@inertiajs/svelte';
-	import {Textfield, Autocomplete} from '@components/FormComponents';
+	import {Textfield, Autocomplete, ContactsFields} from '@components/FormComponents';
 
 	// Props from Inertia pre-loading
 	export let staticData;
@@ -13,7 +13,7 @@
 	export let personType = 2; // Default to client type
 
 	// Destructure static data from props
-	const { countries, cities } = staticData;
+	const { countries, cities, contactTypes = [] } = staticData;
 
 	// Form state management with Inertia
 	let form = useForm({
@@ -26,7 +26,8 @@
 		person_address: item?.person_address || '',
 		p_type_id: personType,
 		country_id: item?.country_id || '',
-		city_id: item?.city_id || ''
+		city_id: item?.city_id || '',
+		contacts: item?.contacts ?? []
 	});
 
 	// UI state variables
@@ -145,6 +146,8 @@
 		filterdItem={Cities()}
 	/>
 	
+	<ContactsFields bind:contacts={form.contacts} {contactTypes} />
+
 	<div class="col-span-2 flex gap-2 mt-4">
 		<button
 			class="btn btn-primary"

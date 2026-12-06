@@ -2,7 +2,7 @@
 	// @ts-nocheck
 	import { useForm } from '@inertiajs/svelte';
 	import { createEventDispatcher } from 'svelte';
-	import { Textfield, Autocomplete } from '@components/FormComponents';
+	import { Textfield, Autocomplete, ContactsFields } from '@components/FormComponents';
 
 	const dispatch = createEventDispatcher();
 
@@ -12,6 +12,7 @@
 
 	let countries = staticData?.countries ?? [];
 	let cities = staticData?.cities ?? [];
+	let contactTypes = staticData?.contactTypes ?? [];
 
 	let country_selected = item ? { label: item.country_name, value: item.country_id } : null;
 	let city_selected = item ? { label: item.city_name, value: item.city_id } : null;
@@ -36,6 +37,7 @@
 		email: '',
 		name: '',
 		password: '',
+		contacts: item?.contacts ?? [],
 	});
 
 	function close() {
@@ -137,6 +139,7 @@
 			{showDropdown}
 			{loading}
 		/>
+		<ContactsFields bind:contacts={form.contacts} {contactTypes} />
 	{:else if step == 1}
 		<Textfield
 			label="Correo"
