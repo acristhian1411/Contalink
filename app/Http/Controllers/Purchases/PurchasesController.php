@@ -95,20 +95,37 @@ class PurchasesController extends WebController
                 ], 400);
             }
 
-            (new ProductsController())->updatePriceAndQty(new Request([
-                'fromController' => true,
-                'controller' => 'purchase',
-                'details' => collect($request->purchase_details)->map(fn ($item) => [
-                    'id' => $item['product_id'],
-                    'product_cost_price' => $item['pd_amount'],
-                    'product_quantity' => $item['pd_qty'],
-                ])->toArray(),
-            ]));
+            // El deposito se deriva del usuario (funcionario asignado / local).
+            $deposit = \App\Services\DepositResolver::forUser(
+                $request->user(),
+                $request->input('deposit_id')
+            );
+
+            if ($deposit) {
+                foreach ($request->purchase_details as $detail) {
+                    \App\Services\StockService::add(
+                        $deposit->id,
+                        (int) $detail['product_id'],
+                        (float) $detail['pd_qty']
+                    );
+                }
+            } else {
+                (new ProductsController())->updatePriceAndQty(new Request([
+                    'fromController' => true,
+                    'controller' => 'purchase',
+                    'details' => collect($request->purchase_details)->map(fn ($item) => [
+                        'id' => $item['product_id'],
+                        'product_cost_price' => $item['pd_amount'],
+                        'product_quantity' => $item['pd_qty'],
+                    ])->toArray(),
+                ]));
+            }
 
             $purchase = Purchases::create([
                 'person_id' => is_object($request->person_id) ? $request->person_id->value : $request->person_id,
                 'purchase_date' => $request->purchase_date,
                 'purchase_number' => $request->purchase_number,
+                'deposit_id' => $deposit?->id,
             ]);
 
             (new PurchasesDetailsController())->storeMany(new Request([
@@ -205,15 +222,26 @@ class PurchasesController extends WebController
 
             $details = PurchasesDetails::where('purchase_id', $purchaseId)->with('product')->get();
 
-            (new ProductsController())->updatePriceAndQty(new Request([
-                'fromController' => true,
-                'controller' => 'purchases_reversal',
-                'details' => $details->map(fn ($d) => [
-                    'id' => $d->product_id,
-                    'product_cost_price' => $d->pd_amount,
-                    'product_quantity' => $d->pd_qty,
-                ])->toArray(),
-            ]));
+            if ($purchase->deposit_id) {
+                // El stock sale del deposito en el que entro la compra
+                foreach ($details as $detail) {
+                    \App\Services\StockService::subtract(
+                        (int) $purchase->deposit_id,
+                        (int) $detail->product_id,
+                        (float) $detail->pd_qty
+                    );
+                }
+            } else {
+                (new ProductsController())->updatePriceAndQty(new Request([
+                    'fromController' => true,
+                    'controller' => 'purchases_reversal',
+                    'details' => $details->map(fn ($d) => [
+                        'id' => $d->product_id,
+                        'product_cost_price' => $d->pd_amount,
+                        'product_quantity' => $d->pd_qty,
+                    ])->toArray(),
+                ]));
+            }
 
             $tillDetails = TillDetails::where('ref_id', $purchaseId)
                 ->where('td_desc', 'ilike', '%compra%')

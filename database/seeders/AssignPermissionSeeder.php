@@ -21,7 +21,10 @@ class AssignPermissionSeeder extends Seeder
         foreach ($permissions as $permission) {
             $role->givePermissionTo($permission->name);
         }
-        $user = User::find(0);
-        $user->assignRole('Root');
+        // En Postgres los ids empiezan en 1, no en 0
+        $user = User::orderBy('id')->first();
+        if ($user) {
+            $user->assignRole('Root');
+        }
     }
 }

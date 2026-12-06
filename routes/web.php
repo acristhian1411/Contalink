@@ -27,6 +27,8 @@ use App\Http\Controllers\Roles\RolesController;
 use App\Http\Controllers\Permissions\PermissionsController;
 use App\Http\Controllers\ProofPaypments\ProofPaymentsController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Deposits\DepositsController;
+use App\Http\Controllers\Transfers\TransfersController;
 
 // ========================================
 // PUBLIC ROUTES (No Authentication Required)
@@ -237,6 +239,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/', [MeasurementUnitsController::class, 'store'])->middleware('permission:measurement_units.create')->name('store');
         Route::put('/{id}', [MeasurementUnitsController::class, 'update'])->middleware('permission:measurement_units.update')->name('update');
         Route::delete('/{id}', [MeasurementUnitsController::class, 'destroy'])->middleware('permission:measurement_units.destroy')->name('destroy');
+    });
+
+    // Deposits (local, camiones)
+    Route::prefix('deposits')->name('deposits.')->group(function () {
+        Route::get('/', [DepositsController::class, 'index'])->middleware('permission:deposits.index')->name('index');
+        Route::get('/create', [DepositsController::class, 'create'])->middleware('permission:deposits.create')->name('create');
+        Route::get('/{id}', [DepositsController::class, 'show'])->middleware('permission:deposits.show')->name('show');
+        Route::get('/{id}/edit', [DepositsController::class, 'edit'])->middleware('permission:deposits.update')->name('edit');
+        Route::get('/{id}/stock', [DepositsController::class, 'stock'])->middleware('permission:deposits.show')->name('stock');
+        Route::post('/', [DepositsController::class, 'store'])->middleware('permission:deposits.create')->name('store');
+        Route::put('/{id}', [DepositsController::class, 'update'])->middleware('permission:deposits.update')->name('update');
+        Route::put('/{id}/stock', [DepositsController::class, 'adjustStock'])->middleware('permission:deposits.update')->name('stock.update');
+        Route::delete('/{id}', [DepositsController::class, 'destroy'])->middleware('permission:deposits.destroy')->name('destroy');
+    });
+
+    // Stock transfers between deposits
+    Route::prefix('transfers')->name('transfers.')->group(function () {
+        Route::get('/', [TransfersController::class, 'index'])->middleware('permission:transfers.index')->name('index');
+        Route::get('/create', [TransfersController::class, 'create'])->middleware('permission:transfers.create')->name('create');
+        Route::get('/{id}', [TransfersController::class, 'show'])->middleware('permission:transfers.show')->name('show');
+        Route::post('/', [TransfersController::class, 'store'])->middleware('permission:transfers.create')->name('store');
+        Route::put('/{id}', [TransfersController::class, 'update'])->middleware('permission:transfers.update')->name('update');
+        Route::delete('/{id}', [TransfersController::class, 'destroy'])->middleware('permission:transfers.destroy')->name('destroy');
     });
 
     // Person Types

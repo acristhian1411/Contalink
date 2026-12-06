@@ -5,6 +5,9 @@ namespace App\Providers;
 use Illuminate\Support\ServiceProvider;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Spatie\Permission\Models\Role;
 class AppServiceProvider extends ServiceProvider
 {
@@ -25,9 +28,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
-        
-            Inertia::share([
+        // El grupo 'api' de bootstrap/app.php aplica el throttle ':api'.
+        // Sin esta definicion, todas las rutas de la API fallan con
+        // MissingRateLimiterException.
+        RateLimiter::for('api', function (Request $request) {
+            return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
+        });
+
+        Inertia::share([
                 'user' => function () {
                     if (Auth::user()) {
                         // Obtener los roles del usuario

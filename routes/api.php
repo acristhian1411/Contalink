@@ -12,6 +12,8 @@ use App\Http\Controllers\MeasurementUnits\MeasurementUnitsController;
 use App\Http\Controllers\PaymentTypes\PaymentTypesController;
 use App\Http\Controllers\Permissions\PermissionsController;
 use App\Http\Controllers\Persons\PersonsController;
+use App\Http\Controllers\Deposits\DepositsController;
+use App\Http\Controllers\Transfers\TransfersController;
 use App\Http\Controllers\PersonTypes\PersonTypesController;
 use App\Http\Controllers\Products\ProductsController;
 use App\Http\Controllers\ProofPaypments\ProofPaymentsController;
@@ -181,6 +183,44 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
         Route::get('/reports/data', [PurchasesController::class, 'getPurchasesReport'])
             ->middleware('permission:reports.show')
             ->name('reports.data');
+    });
+
+    // ========================================
+    // DEPOSITS & STOCK TRANSFERS API
+    // ========================================
+    Route::prefix('deposits')->name('api.deposits.')->group(function () {
+        Route::get('/', [DepositsController::class, 'index'])
+            ->middleware('permission:deposits.index')
+            ->name('index');
+
+        Route::get('/{id}/stock', [DepositsController::class, 'stock'])
+            ->middleware('permission:deposits.show')
+            ->name('stock');
+    });
+
+    Route::prefix('transfers')->name('api.transfers.')->group(function () {
+        Route::get('/', [TransfersController::class, 'index'])
+            ->middleware('permission:transfers.index')
+            ->name('index');
+
+        Route::get('/{id}', [TransfersController::class, 'show'])
+            ->middleware('permission:transfers.show')
+            ->name('show');
+
+        // Reporte de control de despachos (JSON para pantalla)
+        Route::get('/report/dispatched', [TransfersController::class, 'dispatchedReport'])
+            ->middleware('permission:transfers.index')
+            ->name('report.dispatched');
+
+        // Reporte de control de despachos (PDF)
+        Route::get('/report/dispatched/pdf', [TransfersController::class, 'dispatchedReportPdf'])
+            ->middleware('permission:transfers.index')
+            ->name('report.dispatched.pdf');
+
+        // PDF de una transferencia individual
+        Route::get('/{id}/pdf', [TransfersController::class, 'transferPdf'])
+            ->middleware('permission:transfers.show')
+            ->name('pdf');
     });
 
     // ========================================

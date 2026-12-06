@@ -29,6 +29,10 @@ abstract class TestCase extends BaseTestCase
     {
         $this->guardTestDatabase();
 
+        // La base de datos se prepara antes de que DatabaseTransactions abra
+        // la transaccion: si se migrara dentro, el rollback desharia el DDL.
+        $this->prepareTestDatabase();
+
         return parent::setUpTraits();
     }
 
@@ -51,8 +55,6 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
-
-        $this->prepareTestDatabase();
     }
 
     /**
@@ -69,7 +71,10 @@ abstract class TestCase extends BaseTestCase
 
         self::$testDatabasePrepared = true;
 
-        if (! Schema::hasTable('contact_types') || DB::table('contact_types')->count() === 0) {
+        // Se migra si falta alguna tabla o si hay migraciones pendientes
+        $pending = str_contains(Artisan::call('migrate:status'), 'Pending');
+
+        if ($pending || ! Schema::hasTable('contact_types') || DB::table('contact_types')->count() === 0) {
             Artisan::call('migrate', ['--force' => true]);
             Artisan::call('db:seed', ['--force' => true]);
         }

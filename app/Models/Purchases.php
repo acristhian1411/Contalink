@@ -20,7 +20,8 @@ class Purchases extends Model implements AuditableContract
     'purchase_date',
     'purchase_number',
     'purchase_status',
-    'purchase_type'
+    'purchase_type',
+    'deposit_id'
     ];
 
     /**

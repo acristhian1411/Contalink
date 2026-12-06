@@ -102,8 +102,19 @@ class RefundsController extends ApiController
                     throw new \Exception("Producto {$product->product_name}: {$errorMessage}");
                 }
 
-                // Update product inventory (add back the refunded quantity)
-                $product->increment('product_quantity', $refundQuantity);
+                // El stock devuelto vuelve al deposito del que salio la venta
+                $sale = \App\Models\Sales::find($validated['sale_id']);
+
+                if ($sale && $sale->deposit_id) {
+                    \App\Services\StockService::add(
+                        (int) $sale->deposit_id,
+                        (int) $detail['product_id'],
+                        (float) $refundQuantity
+                    );
+                } else {
+                    // Update product inventory (add back the refunded quantity)
+                    $product->increment('product_quantity', $refundQuantity);
+                }
 
                 $refundDetailsData[] = [
                     'refund_id' => $refund->id,
@@ -187,9 +198,19 @@ class RefundsController extends ApiController
             $refund = Refunds::with('refundDetails.product')->findOrFail($id);
 
             // Reverse inventory updates before deleting
+            $sale = \App\Models\Sales::find($refund->sale_id);
+
             foreach ($refund->refundDetails as $detail) {
-                $product = $detail->product;
-                $product->decrement('product_quantity', $detail->quantity);
+                if ($sale && $sale->deposit_id) {
+                    \App\Services\StockService::subtract(
+                        (int) $sale->deposit_id,
+                        (int) $detail->product_id,
+                        (float) $detail->quantity
+                    );
+                } else {
+                    $product = $detail->product;
+                    $product->decrement('product_quantity', $detail->quantity);
+                }
             }
 
             $refund->delete();

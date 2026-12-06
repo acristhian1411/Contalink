@@ -22,7 +22,8 @@ class Sales extends Model implements AuditableContract
         'sale_date',
         'sale_number',
         'sale_status',
-        'sale_type'
+        'sale_type',
+        'deposit_id'
         ];
 
     /**

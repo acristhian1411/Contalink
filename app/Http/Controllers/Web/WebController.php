@@ -44,7 +44,28 @@ abstract class WebController extends ApiController
             'permissions' => $user->getAllPermissions()->pluck('name'),
             'roles' => $user->getRoleNames()->pluck('name'),
             'userTills' => $this->getUserTills($user),
+            'userDeposits' => $this->getUserDeposits($user),
         ];
+    }
+
+    /**
+     * Deposits assigned to the current user (or all active if admin).
+     */
+    protected function getUserDeposits($user): array
+    {
+        if (!is_null($user->person_id)) {
+            $deposits = \App\Models\Deposit::assignedToPerson($user->person_id)->toArray();
+
+            if (!empty($deposits)) {
+                return $deposits;
+            }
+        }
+
+        if ($user->can('deposits.manage_all')) {
+            return \App\Models\Deposit::where('deposit_is_active', true)->toArray();
+        }
+
+        return [];
     }
 
     /**

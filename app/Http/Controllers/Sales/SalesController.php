@@ -66,37 +66,48 @@ class SalesController extends WebController
         try {
             DB::beginTransaction();
 
-            foreach ($request->sale_details as $detail) {
-                $product = Products::with('measurementUnit')->find($detail['product_id']);
+            // El deposito se deriva del usuario (funcionario asignado / local).
+            // No se acepta del request salvo que el usuario gestione todos.
+            $deposit = \App\Services\DepositResolver::forUser(
+                $request->user(),
+                $request->input('deposit_id')
+            );
 
-                if (!$product) {
-                    throw new QuantityValidationException("Producto con ID {$detail['product_id']} no encontrado");
-                }
+            $details = collect($request->sale_details)->map(fn ($detail) => [
+                'product_id' => $detail['product_id'],
+                'quantity' => (float) $detail['sd_qty'],
+            ])->values()->all();
 
-                if ($product->measurementUnit && !QuantityValidator::validate($detail['sd_qty'], $product->measurementUnit)) {
-                    throw new QuantityValidationException("Producto {$product->product_name}: " . QuantityValidator::getErrorMessage($detail['sd_qty'], $product->measurementUnit));
-                }
-
-                if ($product->product_quantity < $detail['sd_qty']) {
-                    $unitName = $product->measurementUnit ? $product->measurementUnit->unit_name : 'Unidad';
-                    throw new QuantityValidationException("Stock insuficiente para {$product->product_name}. Disponible: {$product->product_quantity} {$unitName}");
-                }
+            if ($deposit) {
+                // El stock operativo sale de deposit_products
+                \App\Services\StockService::lockStock($deposit->id, array_column($details, 'product_id'));
+                \App\Services\StockService::assertEnoughStock($deposit->id, $details);
+            } else {
+                // Sin deposito configurado: se valida contra el stock global
+                $this->assertGlobalStock($request->sale_details);
             }
 
-            (new ProductsController())->updatePriceAndQty(new Request([
-                'fromController' => true,
-                'controller' => 'sales',
-                'details' => collect($request->sale_details)->map(fn ($item) => [
-                    'id' => $item['product_id'],
-                    'product_cost_price' => $item['sd_amount'],
-                    'product_quantity' => $item['sd_qty'],
-                ])->toArray(),
-            ]));
+            if ($deposit) {
+                foreach ($details as $detail) {
+                    \App\Services\StockService::subtract($deposit->id, $detail['product_id'], $detail['quantity']);
+                }
+            } else {
+                (new ProductsController())->updatePriceAndQty(new Request([
+                    'fromController' => true,
+                    'controller' => 'sales',
+                    'details' => collect($request->sale_details)->map(fn ($item) => [
+                        'id' => $item['product_id'],
+                        'product_cost_price' => $item['sd_amount'],
+                        'product_quantity' => $item['sd_qty'],
+                    ])->toArray(),
+                ]));
+            }
 
             $sale = Sales::create([
                 'person_id' => $request->person_id,
                 'sale_date' => $request->sale_date,
                 'sale_number' => $request->sale_number,
+                'deposit_id' => $deposit?->id,
             ]);
 
             (new SalesDetailsController())->storeMany(new Request([
@@ -141,6 +152,29 @@ class SalesController extends WebController
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => $e->getMessage(), 'message' => 'Ocurrió un error mientras se creaba la venta'], 500);
+        }
+    }
+
+    /**
+     * Valida el stock global cuando no hay deposito configurado.
+     */
+    private function assertGlobalStock(array $saleDetails): void
+    {
+        foreach ($saleDetails as $detail) {
+            $product = Products::with('measurementUnit')->find($detail['product_id']);
+
+            if (!$product) {
+                throw new QuantityValidationException("Producto con ID {$detail['product_id']} no encontrado");
+            }
+
+            if ($product->measurementUnit && !QuantityValidator::validate($detail['sd_qty'], $product->measurementUnit)) {
+                throw new QuantityValidationException("Producto {$product->product_name}: " . QuantityValidator::getErrorMessage($detail['sd_qty'], $product->measurementUnit));
+            }
+
+            if ($product->product_quantity < $detail['sd_qty']) {
+                $unitName = $product->measurementUnit ? $product->measurementUnit->unit_name : 'Unidad';
+                throw new QuantityValidationException("Stock insuficiente para {$product->product_name}. Disponible: {$product->product_quantity} {$unitName}");
+            }
         }
     }
 
@@ -200,15 +234,22 @@ class SalesController extends WebController
                 ->with('product')
                 ->get();
 
-            (new ProductsController())->updatePriceAndQty(new Request([
-                'fromController' => true,
-                'controller' => 'sales_reversal',
-                'details' => $details->map(fn ($d) => [
-                    'id' => $d->product_id,
-                    'product_cost_price' => $d->sd_amount,
-                    'product_quantity' => $d->sd_qty,
-                ])->toArray(),
-            ]));
+            if ($sale->deposit_id) {
+                // El stock vuelve al deposito del que salio la venta
+                foreach ($details as $detail) {
+                    \App\Services\StockService::add((int) $sale->deposit_id, (int) $detail->product_id, (float) $detail->sd_qty);
+                }
+            } else {
+                (new ProductsController())->updatePriceAndQty(new Request([
+                    'fromController' => true,
+                    'controller' => 'sales_reversal',
+                    'details' => $details->map(fn ($d) => [
+                        'id' => $d->product_id,
+                        'product_cost_price' => $d->sd_amount,
+                        'product_quantity' => $d->sd_qty,
+                    ])->toArray(),
+                ]));
+            }
 
             $tillDetails = TillDetails::where('ref_id', $saleId)
                 ->where('td_desc', 'ilike', '%venta%')

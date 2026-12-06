@@ -97,6 +97,18 @@ export const productsItems =(user)=> [
         route: '/products',
         icon: BoxesIcon,
         permission: user != undefined && user.permissions != undefined && user.permissions.includes('products.index')
+    },
+    {
+        label: 'Depósitos',
+        route: '/deposits',
+        icon: BoxesIcon,
+        permission: user != undefined && user.permissions != undefined && user.permissions.includes('deposits.index')
+    },
+    {
+        label: 'Transferencias',
+        route: '/transfers',
+        icon: BoxesIcon,
+        permission: user != undefined && user.permissions != undefined && user.permissions.includes('transfers.index')
     }
 ];
 export const adminItems =(user)=> [

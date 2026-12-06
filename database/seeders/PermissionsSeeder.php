@@ -208,5 +208,25 @@ class PermissionsSeeder extends Seeder
         Permission::firstOrCreate(['name'=>'measurement_units.create','guard_name'=> 'web']);
         Permission::firstOrCreate(['name'=>'measurement_units.update','guard_name'=> 'web']);
         Permission::firstOrCreate(['name'=>'measurement_units.destroy','guard_name'=> 'web']);
+        // permissions for deposits
+        Permission::firstOrCreate(['name'=>'deposits.index','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'deposits.show','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'deposits.create','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'deposits.update','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'deposits.destroy','guard_name'=> 'web']);
+        // ver y operar en todos los depositos (supervisores)
+        Permission::firstOrCreate(['name'=>'deposits.manage_all','guard_name'=> 'web']);
+        // permissions for transfers
+        Permission::firstOrCreate(['name'=>'transfers.index','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transfers.show','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transfers.create','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transfers.update','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transfers.destroy','guard_name'=> 'web']);
+        // permissions for transferdetails
+        Permission::firstOrCreate(['name'=>'transferdetails.index','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transferdetails.show','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transferdetails.create','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transferdetails.update','guard_name'=> 'web']);
+        Permission::firstOrCreate(['name'=>'transferdetails.destroy','guard_name'=> 'web']);
     }
 }
