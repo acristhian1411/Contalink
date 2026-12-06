@@ -23,12 +23,15 @@ class DatabaseSeeder extends Seeder
             PaymentTypeSeeder::class,
             ProofPaymentSeeder::class,
             MeasurementUnitsSeeder::class,
+            CategoriesSeeder::class,
+            BrandsSeeder::class,
+            ProductsSeeder::class,
             PermissionsSeeder::class,
             PersonSeeder::class,
             RoleSeeder::class,
             UserSeeder::class,
             AssignPermissionSeeder::class,
-            
+            DepositsSeeder::class,
         ]);
     }
 }
