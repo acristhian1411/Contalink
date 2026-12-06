@@ -8,12 +8,12 @@ use App\Models\Products;
 use App\Models\MeasurementUnit;
 use App\Models\Sales;
 use App\Models\SalesDetails;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
 
 class SalesControllerTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     /**
      * Test that the SalesController can be instantiated
