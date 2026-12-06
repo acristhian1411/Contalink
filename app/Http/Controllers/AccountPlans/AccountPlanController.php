@@ -39,8 +39,8 @@ class AccountPlanController extends ApiController
             'account_desc' => 'required|string|max:255',
             'account_code' => 'required|string|max:255',
         ];
-        $this->validate($request, $rules);
-        $accountPlan = AccountPlan::create($request->validated());
+        $validated = $request->validate($rules);
+        $accountPlan = AccountPlan::create($validated);
         return $this->showOne($accountPlan, 201);
     }
 
@@ -73,13 +73,13 @@ class AccountPlanController extends ApiController
             'account_desc' => 'required|string|max:255',
             'account_code' => 'required|string|max:255',
         ];
-        $this->validate($request, $rules);
+        $validated = $request->validate($rules);
 
         // Find the account plan by ID
         $accountPlan = AccountPlan::find($id);
 
         // Update the account plan with the new data
-        $accountPlan->update($request->validated());
+        $accountPlan->update($validated);
 
         // Return a success response
         return $this->showOne($accountPlan, 200);
