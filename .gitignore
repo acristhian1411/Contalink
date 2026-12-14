@@ -7,12 +7,17 @@
 /vendor
 .env
 .env.backup
+.env.e2e
 .phpunit.result.cache
 docker-compose.override.yml
 Homestead.json
 Homestead.yaml
 npm-debug.log
 yarn-error.log
+/test-results
+/playwright-report
+/blob-report
+/.playwright
 /.idea
 /.vscode
 composer.lock

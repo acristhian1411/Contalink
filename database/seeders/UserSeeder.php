@@ -26,5 +26,21 @@ class UserSeeder extends Seeder
             ]
         );
         $user->assignRole('Admin');
+
+        // Usuario de las pruebas E2E de Playwright. Usa el rol Root, que tiene
+        // todos los permisos, para poder navegar todos los modulos.
+        // Solo se crea en el entorno e2e: en cualquier otro seed no debe existir
+        // una cuenta de administrador con credenciales conocidas.
+        if (app()->environment('e2e')) {
+            $e2eUser = User::firstOrCreate(
+                ['email' => 'e2e@contalink.test'],
+                [
+                    'name' => 'E2E Test',
+                    'password' => 'password123',
+                    'person_id' => $person->id,
+                ]
+            );
+            $e2eUser->assignRole('Root');
+        }
     }
 }
