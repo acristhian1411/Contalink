@@ -48,14 +48,11 @@ class TillDetailsController extends ApiController
             $request->validate($rules);
             $tillDetails = TillDetails::create($request->all());
             return $this->showAfterAction($tillDetails,'create', 201);
-        }catch(\Exception $e){
-            return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo guardar los datos'],500);
         }catch(\Illuminate\Validation\ValidationException $e){
-            return response()->json([
-                'error'=>$e->getMessage(),
-                'message'=> 'Los datos no son correrctos',
-                'details'=> method_exists($e, 'errors') ? $e->errors() : null
-            ]);
+            throw $e;
+        }catch(\Exception $e){
+            // Re-throw so the caller's transaction rolls back instead of committing a half-written movement.
+            throw $e;
         }
     }
 

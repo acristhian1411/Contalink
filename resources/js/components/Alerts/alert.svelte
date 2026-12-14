@@ -32,7 +32,7 @@
 		<span>{alertMessage}</span>
 	</div>
 {/if}
-{#if alertType == 'delete'}
+{#if alertType == 'delete' || alertType == 'error'}
 	<!-- svelte-ignore a11y-click-events-have-key-events -->
 	<!-- svelte-ignore a11y-no-noninteractive-element-interactions -->
 	<div

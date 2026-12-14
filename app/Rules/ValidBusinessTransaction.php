@@ -5,7 +5,6 @@ namespace App\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use App\Models\Products;
-use App\Models\Tills;
 
 class ValidBusinessTransaction implements ValidationRule
 {
@@ -29,24 +28,35 @@ class ValidBusinessTransaction implements ValidationRule
         }
 
         $data = request()->all();
-        
+
         // Validate transaction details
-        $this->validateTransactionDetails($value, $data, $fail);
-        
-        // Validate payment methods
-        $this->validatePaymentMethods($data, $fail);
-        
+        $detailsValid = $this->validateTransactionDetails($value, $data, $fail);
+
+        // Si los detalles ya son invalidos el total no es confiable: el chequeo
+        // de pagos solo agregaria un error confuso sobre un total erroneo.
+        if ($detailsValid) {
+            // Validate payment methods
+            $this->validatePaymentMethods($data, $fail);
+        }
+
         // Validate business rules
         $this->validateBusinessRules($value, $data, $fail);
     }
 
     /**
      * Validate transaction details (products, quantities, amounts).
+     *
+     * @return bool true si los detalles son validos
      */
-    protected function validateTransactionDetails(array $details, array $data, Closure $fail): void
+    protected function validateTransactionDetails(array $details, array $data, Closure $fail): bool
     {
-        $totalAmount = 0;
         $productIds = [];
+
+        // El total se calcula antes de validar: si una linea falla, el chequeo
+        // de pagos debe comparar contra el total real y no contra cero.
+        $this->context['total_amount'] = collect($details)->sum(
+            fn ($detail) => ($detail[$this->getAmountField()] ?? 0) * ($detail[$this->getQuantityField()] ?? 0)
+        );
 
         foreach ($details as $index => $detail) {
             $productId = $detail['product_id'] ?? null;
@@ -56,7 +66,7 @@ class ValidBusinessTransaction implements ValidationRule
             // Check for duplicate products
             if (in_array($productId, $productIds)) {
                 $fail("El producto en la línea " . ($index + 1) . " está duplicado.");
-                return;
+                return false;
             }
             $productIds[] = $productId;
 
@@ -64,35 +74,43 @@ class ValidBusinessTransaction implements ValidationRule
             $product = Products::find($productId);
             if (!$product) {
                 $fail("El producto en la línea " . ($index + 1) . " no existe.");
-                return;
+                return false;
             }
 
             // Validate quantity based on measurement unit
             if (!$this->validateQuantityForProduct($product, $quantity)) {
                 $fail("La cantidad en la línea " . ($index + 1) . " no es válida para la unidad de medida del producto.");
-                return;
+                return false;
             }
 
             // Validate stock availability for sales
             if ($this->transactionType === 'sale' && $product->product_quantity < $quantity) {
                 $fail("Stock insuficiente para el producto '{$product->product_name}'. Disponible: {$product->product_quantity}");
-                return;
+                return false;
             }
 
-            // Validate amount is reasonable
-            if ($this->transactionType === 'sale') {
-                $expectedAmount = $product->product_selling_price * $quantity;
-                if (abs($amount - $expectedAmount) > ($expectedAmount * 0.1)) { // 10% tolerance
-                    $fail("El monto en la línea " . ($index + 1) . " parece incorrecto.");
-                    return;
-                }
+            // Validate amount is reasonable.
+            // sd_amount / pd_amount son el precio UNITARIO de la linea, no su
+            // total: el total de la linea es amount * quantity (ver
+            // DashboardController y PurchasesController).
+            $expectedAmount = $this->getExpectedUnitPrice($product);
+            if ($expectedAmount > 0 && abs($amount - $expectedAmount) > ($expectedAmount * 0.1)) { // 10% tolerance
+                $fail("El monto en la línea " . ($index + 1) . " parece incorrecto.");
+                return false;
             }
-
-            $totalAmount += $amount;
         }
 
-        // Store total for payment validation
-        $this->context['total_amount'] = $totalAmount;
+        return true;
+    }
+
+    /**
+     * Precio unitario de referencia del producto segun el tipo de transaccion.
+     */
+    protected function getExpectedUnitPrice(Products $product): float
+    {
+        return (float) ($this->transactionType === 'sale'
+            ? $product->product_selling_price
+            : $product->product_cost_price);
     }
 
     /**
@@ -126,16 +144,9 @@ class ValidBusinessTransaction implements ValidationRule
      */
     protected function validateBusinessRules(array $details, array $data, Closure $fail): void
     {
-        // Validate till has sufficient funds for purchases
-        if ($this->transactionType === 'purchase') {
-            $tillId = $data['till_id'] ?? null;
-            $till = Tills::find($tillId);
-            
-            if ($till && $this->context['total_amount'] > $till->till_amount) {
-                $fail('La caja no tiene fondos suficientes para esta compra.');
-                return;
-            }
-        }
+        // El saldo de la caja lo verifica PurchasesController con showTillAmount,
+        // que es la unica fuente valida del efectivo disponible. Duplicarlo aqui
+        // usaba un atributo inexistente (till_amount) y rechazaba todo.
 
         // Validate transaction date is not in the future
         $transactionDate = $data[$this->transactionType . '_date'] ?? null;

@@ -310,7 +310,8 @@ class StockTransfersTest extends TestCase
         ]);
 
         $sellingPrice = $product->product_selling_price;
-        $amount = $sellingPrice * 10;
+        // sd_amount es el precio UNITARIO de la linea; el total es qty * precio.
+        $total = $sellingPrice * 10;
 
         $response = $this->postJson('/sales', [
             'till_id' => $till->id,
@@ -321,11 +322,11 @@ class StockTransfersTest extends TestCase
                 [
                     'product_id' => $product->id,
                     'sd_qty' => 10,
-                    'sd_amount' => $amount,
+                    'sd_amount' => $sellingPrice,
                 ],
             ],
             'proofPayments' => [
-                ['amount' => $amount, 'value' => 1],
+                ['amount' => $total, 'value' => 1],
             ],
         ]);
 

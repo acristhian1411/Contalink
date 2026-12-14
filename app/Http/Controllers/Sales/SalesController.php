@@ -73,7 +73,7 @@ class SalesController extends WebController
                 $request->input('deposit_id')
             );
 
-            $details = collect($request->sale_details)->map(fn ($detail) => [
+            $details = collect($request->sale_details)->map(fn($detail) => [
                 'product_id' => $detail['product_id'],
                 'quantity' => (float) $detail['sd_qty'],
             ])->values()->all();
@@ -95,7 +95,7 @@ class SalesController extends WebController
                 (new ProductsController())->updatePriceAndQty(new Request([
                     'fromController' => true,
                     'controller' => 'sales',
-                    'details' => collect($request->sale_details)->map(fn ($item) => [
+                    'details' => collect($request->sale_details)->map(fn($item) => [
                         'id' => $item['product_id'],
                         'product_cost_price' => $item['sd_amount'],
                         'product_quantity' => $item['sd_qty'],
@@ -111,7 +111,7 @@ class SalesController extends WebController
             ]);
 
             (new SalesDetailsController())->storeMany(new Request([
-                'details' => collect($request->sale_details)->map(fn ($item) => array_merge($item, [
+                'details' => collect($request->sale_details)->map(fn($item) => array_merge($item, [
                     'sale_id' => $sale->id,
                     'sd_desc' => "Venta {$request->sale_number}",
                 ]))->toArray(),
@@ -145,7 +145,7 @@ class SalesController extends WebController
                 return $this->showAfterAction([], 'create', 201);
             }
 
-            return redirect()->route('sales.index')->with('success', 'Venta creada con éxito');
+            return redirect()->back()->with('success', 'Venta creada con éxito');
         } catch (QuantityValidationException $e) {
             DB::rollBack();
             return response()->json(['errors' => $e->getErrors(), 'message' => 'Problemas con la venta'], 422);
@@ -243,7 +243,7 @@ class SalesController extends WebController
                 (new ProductsController())->updatePriceAndQty(new Request([
                     'fromController' => true,
                     'controller' => 'sales_reversal',
-                    'details' => $details->map(fn ($d) => [
+                    'details' => $details->map(fn($d) => [
                         'id' => $d->product_id,
                         'product_cost_price' => $d->sd_amount,
                         'product_quantity' => $d->sd_qty,
@@ -284,13 +284,17 @@ class SalesController extends WebController
         try {
             $sales = Sales::where('sale_number', $searchTerm)
                 ->with('person')
-                ->with(['tills_details' => function ($query) {
-                    $query->with('till');
-                    $query->with('tillproofPayments.proofPayments.paymentType');
-                }])
-                ->with(['sales_details' => function ($query) {
-                    $query->withTrashed()->with('product')->with('product.ivaType');
-                }])
+                ->with([
+                    'tills_details' => function ($query) {
+                        $query->with('till');
+                        $query->with('tillproofPayments.proofPayments.paymentType');
+                    }
+                ])
+                ->with([
+                    'sales_details' => function ($query) {
+                        $query->withTrashed()->with('product')->with('product.ivaType');
+                    }
+                ])
                 ->first();
 
             if (!$sales) {
@@ -312,7 +316,7 @@ class SalesController extends WebController
 
             $sales = Sales::query()
                 ->join('persons', 'sales.person_id', '=', 'persons.id')
-                ->joinSub($subquery, 'd', fn ($join) => $join->on('d.sale_id', '=', 'sales.id'))
+                ->joinSub($subquery, 'd', fn($join) => $join->on('d.sale_id', '=', 'sales.id'))
                 ->where('sale_date', '>=', $request->start_date)
                 ->where('sale_date', '<=', $request->end_date)
                 ->select('sales.sale_date as date', 'sales.sale_number as number', 'persons.person_fname', 'persons.person_lastname', 'd.total');

@@ -62,7 +62,7 @@ abstract class WebController extends ApiController
         }
 
         if ($user->can('deposits.manage_all')) {
-            return \App\Models\Deposit::where('deposit_is_active', true)->toArray();
+            return \App\Models\Deposit::where('deposit_is_active', true)->get()->toArray();
         }
 
         return [];

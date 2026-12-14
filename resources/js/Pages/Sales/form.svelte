@@ -689,8 +689,8 @@
                         {form.errors.till_id}
                     </p>{/if}
                 {#if !userTills.length}<p class="mt-1 text-sm text-warning">
-                        No tenés cajas abiertas. Abrí una caja en la sección Cajas
-                        para poder registrar ventas.
+                        No tenés cajas abiertas. Abrí una caja en la sección
+                        Cajas para poder registrar ventas.
                     </p>{/if}
             </div>
         </div>
@@ -782,7 +782,7 @@
         <div
             class="mt-3 overflow-x-auto rounded-xl border border-base-300 bg-base-100"
         >
-            <table class="table min-w-[680px]">
+            <table class="table min-w-170">
                 <thead>
                     <tr>
                         <th class="w-28">Cant.</th>

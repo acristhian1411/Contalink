@@ -88,6 +88,14 @@ class PurchasesController extends WebController
             $tillAmount = (new TillsController())->showTillAmount(new Request(['fromController' => true]), $request->till_id);
             $purchaseAmount = collect($request->purchase_details)->map(fn ($d) => $d['pd_amount'] * $d['pd_qty'])->sum();
 
+            // showTillAmount devuelve false si la caja esta cerrada.
+            if ($tillAmount === false) {
+                return response()->json([
+                    'error' => 'La caja está cerrada',
+                    'message' => 'La caja está cerrada',
+                ], 400);
+            }
+
             if ($tillAmount < $purchaseAmount) {
                 return response()->json([
                     'error' => 'No hay suficiente efectivo en la caja para realizar la compra',

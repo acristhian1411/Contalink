@@ -36,6 +36,10 @@
             },
             onError: (err) => {
                 errors = Object.values(err).flat();
+                showAlert({
+                    type: 'error',
+                    message: err.message || err.error || 'No se pudo cerrar la caja',
+                });
             },
         });
     }
