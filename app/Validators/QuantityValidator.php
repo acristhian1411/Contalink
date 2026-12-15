@@ -30,6 +30,35 @@ class QuantityValidator
     }
 
     /**
+     * Valida una cantidad que puede ser cero, como el ajuste manual de stock
+     * de un deposito (un producto agotado tiene cantidad 0).
+     *
+     * A diferencia de validate(), el 0 es un valor legitimo y solo se rechaza
+     * lo negativo o lo incompatible con la unidad de medida.
+     *
+     * @param mixed $quantity
+     * @param MeasurementUnit $unit
+     * @return bool
+     */
+    public static function validateAllowingZero($quantity, MeasurementUnit $unit): bool
+    {
+        if (!is_numeric($quantity)) {
+            throw new QuantityValidationException("Cantidad debe ser numerica");
+        }
+
+        if ($quantity < 0) {
+            throw new QuantityValidationException("Cantidad no puede ser negativa");
+        }
+
+        // Si la unidad no permite decimales, validar que sea entero
+        if (!$unit->allows_decimals && floor($quantity) != $quantity) {
+            throw new QuantityValidationException("Este producto no permite decimales");
+        }
+
+        return true;
+    }
+
+    /**
      * Get validation error message for quantity
      *
      * @param mixed $quantity
