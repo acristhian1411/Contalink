@@ -4,7 +4,7 @@
     import axios from "axios";
     import { SearchIcon } from "@components/Icons/";
     import { formatNumber } from "@components/utilities/NumberFormat.js";
-    import { SearchPersons, SelectMultiple } from "@components/FormComponents";
+    import { SearchPersons, SelectMultiple, ProductCombobox } from "@components/FormComponents";
     import { Modal } from "@components/utilities";
     import { Alert } from "@components/Alerts/";
     import ClientForm from "@pages/Clients/form.svelte";
@@ -45,21 +45,15 @@
     let clientsLoading = false;
     let showClientResults = false;
     let productSearch = "";
-    let productResults = [];
-    let productsLoading = false;
-    let showProductResults = false;
-    let selectedProductIndex = 0;
     let showPersonSearchForm = false;
     let showClientForm = false;
     let openAlert = false;
     let alertMessage = "";
     let alertType = "";
-    let productInput;
+    let productCombobox;
     let formElement;
     let clientSearchTimer;
-    let productSearchTimer;
     let clientSearchSequence = 0;
-    let productSearchSequence = 0;
     let totals = { exenta: 0, five: 0, ten: 0, vat: 0, total: 0 };
     let receivedAmount = 0;
 
@@ -214,78 +208,8 @@
         chooseClient(selected.person, selected.label);
     }
 
-    async function loadProducts(term) {
-        const requestId = ++productSearchSequence;
-        if (term.trim().length < 2) {
-            productResults = [];
-            productsLoading = false;
-            return [];
-        }
-
-        productsLoading = true;
-        showProductResults = true;
-        try {
-            const response = await axios.get("/products", {
-                params: {
-                    product_name: term.trim(),
-                    product_barcode: term.trim(),
-                },
-                headers: { "X-Requested-With": "XMLHttpRequest" },
-            });
-            const results = (response.data.data || []).map(normalizeDetail);
-            if (requestId === productSearchSequence) {
-                productResults = results;
-                selectedProductIndex = 0;
-            }
-            return requestId === productSearchSequence ? results : [];
-        } catch (error) {
-            if (requestId === productSearchSequence) handleApiError(error);
-            return [];
-        } finally {
-            if (requestId === productSearchSequence) productsLoading = false;
-        }
-    }
-
-    function handleProductInput() {
-        productSearchSequence++;
-        showProductResults = true;
-        clearTimeout(productSearchTimer);
-        const term = productSearch;
-        if (term.trim().length < 2) {
-            productSearchSequence++;
-            productResults = [];
-            productsLoading = false;
-            return;
-        }
-        productResults = [];
-        selectedProductIndex = 0;
-        productsLoading = true;
-        productSearchTimer = setTimeout(() => loadProducts(term), 180);
-    }
-
-    function handleProductKeydown(event) {
-        if (event.key === "ArrowDown" && productResults.length) {
-            event.preventDefault();
-            selectedProductIndex = Math.min(
-                selectedProductIndex + 1,
-                productResults.length - 1,
-            );
-        } else if (event.key === "ArrowUp" && productResults.length) {
-            event.preventDefault();
-            selectedProductIndex = Math.max(selectedProductIndex - 1, 0);
-        } else if (event.key === "Enter") {
-            event.preventDefault();
-            if (productResults[selectedProductIndex]) {
-                addDetail(productResults[selectedProductIndex]);
-            } else if (productSearch.trim().length >= 2) {
-                clearTimeout(productSearchTimer);
-                loadProducts(productSearch).then((results) => {
-                    if (results.length) addDetail(results[0]);
-                });
-            }
-        } else if (event.key === "Escape") {
-            showProductResults = false;
-        }
+    function handleProductSelect(event) {
+        addDetail(event.detail);
     }
 
     function handleChangePaymentType(event) {
@@ -349,10 +273,6 @@
         } else {
             saleDetails = [...saleDetails, { ...product, quantity: 1 }];
         }
-        productSearch = "";
-        productResults = [];
-        showProductResults = false;
-        productInput?.focus();
     }
 
     function removeDetail(id) {
@@ -453,7 +373,7 @@
             formElement?.requestSubmit();
         } else if (event.key === "F2") {
             event.preventDefault();
-            productInput?.focus();
+            productCombobox?.focus();
         } else if (event.key === "F9" && canSave) {
             event.preventDefault();
             formElement?.requestSubmit();
@@ -463,8 +383,6 @@
     function closeDropdowns(event) {
         if (!event.target.closest("[data-client-combo]"))
             showClientResults = false;
-        if (!event.target.closest("[data-product-combo]"))
-            showProductResults = false;
     }
 
     $: canSave =
@@ -485,14 +403,13 @@
             }));
             filterProofPaymentTypes();
         }
-        productInput?.focus();
+        productCombobox?.focus();
     });
 
     onDestroy(() => {
         window.removeEventListener("keydown", handleKeydown);
         document.removeEventListener("click", closeDropdowns);
         clearTimeout(clientSearchTimer);
-        clearTimeout(productSearchTimer);
     });
 </script>
 
@@ -698,83 +615,12 @@
 
     <section class="mt-6" aria-label="Productos">
         <h2 class="mb-2 text-lg font-semibold">Productos</h2>
-        <div class="relative" data-product-combo>
-            <label class="sr-only" for="sale-product">
-                Buscar o escanear producto
-            </label>
-            <input
-                bind:this={productInput}
-                id="sale-product"
-                class="input input-bordered input-lg w-full"
-                type="search"
-                autocomplete="off"
-                placeholder="Buscar por nombre o escanear código de barras · Enter para agregar"
-                bind:value={productSearch}
-                on:input={handleProductInput}
-                on:keydown={handleProductKeydown}
-                on:focus={() => {
-                    if (productSearch.trim().length >= 2)
-                        showProductResults = true;
-                }}
-                role="combobox"
-                aria-autocomplete="list"
-                aria-expanded={showProductResults}
-                aria-controls="sale-product-results"
-            />
-            {#if showProductResults}
-                <div
-                    id="sale-product-results"
-                    class="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-box border border-base-300 bg-base-100 shadow-xl"
-                    role="listbox"
-                    aria-label="Resultados de productos"
-                >
-                    {#if productsLoading}
-                        <p class="p-3 text-sm opacity-70">
-                            Buscando productos…
-                        </p>
-                    {:else if productResults.length}
-                        {#each productResults as product, index (product.id)}
-                            <button
-                                class="flex w-full items-center justify-between gap-4 p-3 text-left hover:bg-base-200"
-                                class:bg-base-200={selectedProductIndex ===
-                                    index}
-                                type="button"
-                                role="option"
-                                aria-selected={selectedProductIndex === index}
-                                on:mouseenter={() =>
-                                    (selectedProductIndex = index)}
-                                on:click={() => addDetail(product)}
-                            >
-                                <span>
-                                    <span class="block font-medium">
-                                        {product.product_name}
-                                    </span>
-                                    <span class="text-xs opacity-60">
-                                        Stock: {product.product_quantity ?? 0}
-                                        {product.unit_abbreviation || "u"}
-                                    </span>
-                                </span>
-                                <span
-                                    class="whitespace-nowrap text-sm opacity-70"
-                                >
-                                    Gs. {money(product.product_selling_price)} ·
-                                    IVA {product.iva_type_percent ||
-                                        "Exenta"}{Number(
-                                        product.iva_type_percent,
-                                    )
-                                        ? "%"
-                                        : ""}
-                                </span>
-                            </button>
-                        {/each}
-                    {:else if productSearch.trim().length >= 2}
-                        <p class="p-3 text-sm opacity-70">
-                            Sin resultados para esa búsqueda.
-                        </p>
-                    {/if}
-                </div>
-            {/if}
-        </div>
+        <ProductCombobox
+            bind:this={productCombobox}
+            bind:search={productSearch}
+            inputId="sale-product"
+            on:select={handleProductSelect}
+        />
 
         {#if form.errors?.sale_details}<p class="mt-2 text-sm text-error">
                 {form.errors.sale_details}

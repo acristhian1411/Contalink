@@ -112,72 +112,22 @@ class TransfersController extends ApiController
                 ], 422);
             }
 
-            DB::beginTransaction();
-
-            $details = collect($validated['transfer_details'])->map(fn ($detail) => [
-                'product_id' => (int) $detail['product_id'],
-                'quantity' => (float) $detail['td_qty'],
-            ])->values()->all();
-
-            // Bloquear el stock del origen para evitar despachos concurrentes
-            $productIds = array_column($details, 'product_id');
-            StockService::lockStock((int) $validated['origin_id'], $productIds);
-
-            // Validar stock suficiente y unidades de medida
-            StockService::assertEnoughStock((int) $validated['origin_id'], $details);
-
-            $transfer = Transfer::create([
-                't_transfer_number' => $this->nextTransferNumber(),
-                'origin_id' => $validated['origin_id'],
-                'destiny_id' => $validated['destiny_id'],
-                't_transfer_date' => $validated['t_transfer_date'],
-                'person_id' => $request->user()?->person_id,
-                't_transfer_obs' => $validated['t_transfer_obs'] ?? null,
-            ]);
-
-            $detailsData = [];
-
-            foreach ($details as $detail) {
-                $product = Products::findOrFail($detail['product_id']);
-
-                // Mover el stock: resta del origen, suma al destino
-                StockService::subtract((int) $validated['origin_id'], $detail['product_id'], $detail['quantity']);
-                StockService::add((int) $validated['destiny_id'], $detail['product_id'], $detail['quantity']);
-
-                $detailsData[] = [
-                    't_transfer_id' => $transfer->id,
-                    'product_id' => $detail['product_id'],
-                    'td_qty' => $detail['quantity'],
-                    'td_amount' => $product->product_cost_price,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-            }
-
-            TransferDetail::insert($detailsData);
-
-            DB::commit();
+            $transfer = $this->storeTransfer($validated, $request->user()?->person_id);
 
             return response()->json(['message' => 'Transferencia creada con exito', 'data' => $transfer], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
-            DB::rollBack();
-
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\App\Utils\QuantityValidationException $e) {
-            DB::rollBack();
-
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Problemas con la transferencia',
                 'details' => $e->getErrors(),
             ], 422);
         } catch (\Exception $e) {
-            DB::rollBack();
-
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo crear la transferencia'], 500);
         }
     }
@@ -255,7 +205,84 @@ class TransfersController extends ApiController
     }
 
     /**
+     * Guarda la transferencia y mueve el stock, todo dentro de una transaccion.
+     *
+     * Dos pedidos simultaneos pueden leer el mismo ultimo numero y generar el
+     * mismo TR-XXXXX, que viola el indice unico. Postgres aborta la transaccion
+     * ante esa colision, asi que el reintento tiene que empezar de cero (y
+     * volver a bloquear el stock).
+     */
+    private function storeTransfer(array $validated, $personId): Transfer
+    {
+        for ($intento = 0; $intento < 5; $intento++) {
+            DB::beginTransaction();
+
+            try {
+                $details = collect($validated['transfer_details'])->map(fn ($detail) => [
+                    'product_id' => (int) $detail['product_id'],
+                    'quantity' => (float) $detail['td_qty'],
+                ])->values()->all();
+
+                // Bloquear el stock del origen para evitar despachos concurrentes
+                $productIds = array_column($details, 'product_id');
+                StockService::lockStock((int) $validated['origin_id'], $productIds);
+
+                // Validar stock suficiente y unidades de medida
+                StockService::assertEnoughStock((int) $validated['origin_id'], $details);
+
+                $transfer = Transfer::create([
+                    't_transfer_number' => $this->nextTransferNumber(),
+                    'origin_id' => $validated['origin_id'],
+                    'destiny_id' => $validated['destiny_id'],
+                    't_transfer_date' => $validated['t_transfer_date'],
+                    'person_id' => $personId,
+                    't_transfer_obs' => $validated['t_transfer_obs'] ?? null,
+                ]);
+
+                $detailsData = [];
+
+                foreach ($details as $detail) {
+                    $product = Products::findOrFail($detail['product_id']);
+
+                    // Mover el stock: resta del origen, suma al destino
+                    StockService::subtract((int) $validated['origin_id'], $detail['product_id'], $detail['quantity']);
+                    StockService::add((int) $validated['destiny_id'], $detail['product_id'], $detail['quantity']);
+
+                    $detailsData[] = [
+                        't_transfer_id' => $transfer->id,
+                        'product_id' => $detail['product_id'],
+                        'td_qty' => $detail['quantity'],
+                        'td_amount' => $product->product_cost_price,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ];
+                }
+
+                TransferDetail::insert($detailsData);
+
+                DB::commit();
+
+                return $transfer;
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                // Otro pedido se llevo este numero: se prueba con el siguiente.
+                DB::rollBack();
+                continue;
+            } catch (\Exception $e) {
+                DB::rollBack();
+
+                throw $e;
+            }
+        }
+
+        throw new \Exception('No se pudo asignar un numero de transferencia');
+    }
+
+    /**
      * Numero correlativo de transferencia.
+     *
+     * Devuelve el siguiente numero libre: si el ultimo ya esta usado (por una
+     * carga simultanea que todavia no commiteo) sigue hacia adelante hasta
+     * encontrar uno libre.
      */
     private function nextTransferNumber(): string
     {
@@ -266,7 +293,12 @@ class TransfersController extends ApiController
 
         $sequence = $last ? ((int) substr($last, 3)) + 1 : 1;
 
-        return 'TR-' . str_pad((string) $sequence, 5, '0', STR_PAD_LEFT);
+        do {
+            $number = 'TR-' . str_pad((string) $sequence, 5, '0', STR_PAD_LEFT);
+            $sequence++;
+        } while (Transfer::withTrashed()->where('t_transfer_number', $number)->exists());
+
+        return $number;
     }
 
     /**
@@ -307,6 +339,8 @@ class TransfersController extends ApiController
         try {
             $filters = $request->validate([
                 'deposit_id' => 'nullable|integer|exists:deposits,id',
+                'origin_id' => 'nullable|integer|exists:deposits,id',
+                'destiny_id' => 'nullable|integer|exists:deposits,id',
                 'start_date' => 'nullable|date',
                 'end_date' => 'nullable|date',
             ]);
@@ -317,11 +351,13 @@ class TransfersController extends ApiController
                 return response()->json(['data' => $transfers]);
             }
 
+            // El deposito de referencia decide que filas son "devuelto" y cuales
+            // "despachado" en la columna Diferencia. Si no viene, se usa el origen.
+            $depositId = $filters['deposit_id'] ?? $filters['origin_id'] ?? null;
+
             $pdf = PDF::loadView('Transfers.DispatchedReport', [
                 'transfers' => $transfers,
-                'deposit' => isset($filters['deposit_id'])
-                    ? Deposit::find($filters['deposit_id'])
-                    : null,
+                'deposit' => $depositId ? Deposit::find($depositId) : null,
                 'start_date' => $filters['start_date'] ?? null,
                 'end_date' => $filters['end_date'] ?? null,
                 'date' => date('Y-m-d'),
@@ -360,6 +396,8 @@ class TransfersController extends ApiController
                     $query->where('origin_id', $id)->orWhere('destiny_id', $id);
                 });
             })
+            ->when($filters['origin_id'] ?? null, fn ($query, $id) => $query->where('origin_id', $id))
+            ->when($filters['destiny_id'] ?? null, fn ($query, $id) => $query->where('destiny_id', $id))
             ->when($filters['start_date'] ?? null, fn ($query, $date) => $query->where('t_transfer_date', '>=', $date))
             ->when($filters['end_date'] ?? null, fn ($query, $date) => $query->where('t_transfer_date', '<=', $date))
             ->orderBy('t_transfer_date');

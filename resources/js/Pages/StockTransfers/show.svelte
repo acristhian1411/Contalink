@@ -11,7 +11,7 @@
 	}
 
 	function printPdf() {
-		window.open(`/api/transfers/${transfer.id}/pdf`, '_blank');
+		window.open(`/transfers/${transfer.id}/pdf`, '_blank');
 	}
 </script>
 

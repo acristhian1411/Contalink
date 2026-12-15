@@ -60,6 +60,19 @@
             background-color: #f7f7f7;
         }
         .right { text-align: right; }
+        /* Caja vacia para marcar a mano. Se dibuja con CSS porque el caracter
+           unicode U+2610 no existe en la fuente base de DomPDF y salia un "?". */
+        .check {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 1px solid #333;
+            vertical-align: middle;
+        }
+        .verified-line {
+            margin-bottom: 10px;
+            font-size: 11px;
+        }
         .totals {
             width: 40%;
             margin-left: auto;
@@ -137,6 +150,11 @@
         @endif
     </table>
 
+    <div class="verified-line">
+        Transferencia verificada: <span class="check"></span>
+        &nbsp;&nbsp;&nbsp;Cantidad verificada: <span class="check"></span>
+    </div>
+
     <table class="items">
         <thead>
             <tr>
@@ -146,6 +164,7 @@
                 <th class="right" style="width: 90px;">Cantidad</th>
                 <th class="right" style="width: 100px;">Costo unit.</th>
                 <th class="right" style="width: 100px;">Subtotal</th>
+                <th style="width: 70px;">Verificado</th>
             </tr>
         </thead>
         <tbody>
@@ -159,10 +178,11 @@
                     <td class="right">
                         {{ $detail->td_amount !== null ? number_format($detail->td_qty * $detail->td_amount, 2, ',', '.') : '-' }}
                     </td>
+                    <td style="text-align: center;"><span class="check"></span></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" style="text-align: center;">Sin productos</td>
+                    <td colspan="7" style="text-align: center;">Sin productos</td>
                 </tr>
             @endforelse
         </tbody>
@@ -198,6 +218,7 @@
 
     <p class="footer-note">
         Documento generado el {{ $date }}. Verificar la cantidad y el estado de la mercadería antes de la partida.
+        Marcar la casilla "Verificado" de cada producto al cotejarlo con la carga real.
     </p>
 </body>
 </html>

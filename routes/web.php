@@ -203,6 +203,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // PRODUCTS MANAGEMENT - Web Routes
     // ========================================
     Route::prefix('products')->name('products.')->group(function () {
+        Route::get('/search', [ProductsController::class, 'searchProducts'])->middleware('permission:products.index')->name('search');
         Route::get('/', [ProductsController::class, 'index'])->middleware('permission:products.index')->name('index');
         Route::get('/{id}', [ProductsController::class, 'show'])->middleware('permission:products.show')->name('show');
         Route::post('/', [ProductsController::class, 'store'])->middleware('permission:products.create')->name('store');
@@ -259,6 +260,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('transfers')->name('transfers.')->group(function () {
         Route::get('/', [TransfersController::class, 'index'])->middleware('permission:transfers.index')->name('index');
         Route::get('/create', [TransfersController::class, 'create'])->middleware('permission:transfers.create')->name('create');
+        // El reporte va antes que /{id}/pdf para que no lo capture el comodin.
+        Route::get('/report/dispatched/pdf', [TransfersController::class, 'dispatchedReportPdf'])->middleware('permission:transfers.index')->name('report.dispatched.pdf');
+        Route::get('/{id}/pdf', [TransfersController::class, 'transferPdf'])->middleware('permission:transfers.show')->name('pdf');
         Route::get('/{id}', [TransfersController::class, 'show'])->middleware('permission:transfers.show')->name('show');
         Route::post('/', [TransfersController::class, 'store'])->middleware('permission:transfers.create')->name('store');
         Route::put('/{id}', [TransfersController::class, 'update'])->middleware('permission:transfers.update')->name('update');

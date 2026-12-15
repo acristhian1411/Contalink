@@ -322,6 +322,64 @@ class ProductsController extends WebController
     }
 
     /**
+     * Search for products with authentication and permissions.
+     *
+     * Matches name, description and barcode with ILIKE so partial numeric
+     * barcodes (what a scanner sends) still find the product.
+     */
+    public function searchProducts(Request $request)
+    {
+        try {
+            $request->validate([
+                'q' => 'required|string|min:2|max:100',
+                'limit' => 'nullable|integer|min:1|max:50',
+            ]);
+
+            $searchTerm = trim($request->q);
+
+            $results = Products::query()
+                ->join('categories', 'products.category_id', '=', 'categories.id')
+                ->join('iva_types', 'products.iva_type_id', '=', 'iva_types.id')
+                ->join('brands', 'products.brand_id', '=', 'brands.id')
+                ->leftJoin('measurement_units', 'products.measurement_unit_id', '=', 'measurement_units.id')
+                ->select(
+                    'products.*',
+                    'iva_types.iva_type_desc',
+                    'iva_types.iva_type_percent',
+                    'categories.cat_desc',
+                    'brands.brand_name',
+                    'measurement_units.unit_name',
+                    'measurement_units.unit_abbreviation',
+                    'measurement_units.allows_decimals'
+                )
+                ->where(function ($q) use ($searchTerm) {
+                    $q->where('products.product_name', 'ilike', "%{$searchTerm}%")
+                        ->orWhere('products.product_desc', 'ilike', "%{$searchTerm}%")
+                        ->orWhere('products.product_barcode', 'ilike', "%{$searchTerm}%");
+                })
+                ->limit($request->get('limit', 20))
+                ->get();
+
+            return response()->json([
+                'data' => $results,
+                'message' => 'Búsqueda completada exitosamente',
+                'count' => $results->count(),
+            ], 200);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => 'Los parámetros de búsqueda no son válidos',
+                'details' => $e->errors(),
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => $e->getMessage(),
+                'message' => 'No se pudo realizar la búsqueda',
+            ], 500);
+        }
+    }
+
+    /**
      * Returns the quantity validation error message, or null when valid.
      */
     private function validateQuantity($measurementUnitId, $quantity): ?string

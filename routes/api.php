@@ -198,30 +198,8 @@ Route::middleware(['auth', 'throttle:60,1'])->group(function () {
             ->name('stock');
     });
 
-    Route::prefix('transfers')->name('api.transfers.')->group(function () {
-        Route::get('/', [TransfersController::class, 'index'])
-            ->middleware('permission:transfers.index')
-            ->name('index');
-
-        Route::get('/{id}', [TransfersController::class, 'show'])
-            ->middleware('permission:transfers.show')
-            ->name('show');
-
-        // Reporte de control de despachos (JSON para pantalla)
-        Route::get('/report/dispatched', [TransfersController::class, 'dispatchedReport'])
-            ->middleware('permission:transfers.index')
-            ->name('report.dispatched');
-
-        // Reporte de control de despachos (PDF)
-        Route::get('/report/dispatched/pdf', [TransfersController::class, 'dispatchedReportPdf'])
-            ->middleware('permission:transfers.index')
-            ->name('report.dispatched.pdf');
-
-        // PDF de una transferencia individual
-        Route::get('/{id}/pdf', [TransfersController::class, 'transferPdf'])
-            ->middleware('permission:transfers.show')
-            ->name('pdf');
-    });
+    // Las rutas de transferencias (listado, PDF individual y reporte de despachos)
+    // viven en routes/web.php: las consume el browser con la sesion, no con Sanctum.
 
     // ========================================
     // TILLS API OPERATIONS (Real-time operations)

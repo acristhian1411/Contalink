@@ -112,7 +112,7 @@
 	}
 
 	function printPdf(id) {
-		window.open(`/api/transfers/${id}/pdf`, '_blank');
+		window.open(`/transfers/${id}/pdf`, '_blank');
 	}
 
 	function printDispatchReport() {
@@ -121,7 +121,7 @@
 			destiny_id: destinyFilter || '',
 			from_view: 'false',
 		});
-		window.open(`/api/transfers/report/dispatched/pdf?${params.toString()}`, '_blank');
+		window.open(`/transfers/report/dispatched/pdf?${params.toString()}`, '_blank');
 	}
 </script>
 

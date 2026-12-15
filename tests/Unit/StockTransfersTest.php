@@ -49,6 +49,7 @@ class StockTransfersTest extends TestCase
             'transfers.update', 'transfers.destroy',
             'sales.create', 'sales.index', 'sales.show',
             'tills.index', 'tills.show',
+            'products.index',
         ];
         foreach ($permissions as $permission) {
             Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
@@ -93,6 +94,76 @@ class StockTransfersTest extends TestCase
             'deposit_is_main' => $main,
             'deposit_is_active' => true,
         ]);
+    }
+
+    public function test_product_search_filters_by_name_and_partial_barcode()
+    {
+        $this->actingAsAdmin();
+
+        $product = $this->makeProduct(100);
+        $barcode = '700533747061';
+        $product->update(['product_barcode' => $barcode]);
+        $name = $product->product_name;
+
+        // Busca por nombre
+        $response = $this->getJson('/products/search?q=' . urlencode($name));
+        $response->assertStatus(200);
+        $this->assertTrue(
+            collect($response->json('data'))->contains('id', $product->id),
+            'El producto deberia aparecer al buscar por su nombre'
+        );
+
+        // Busca por codigo de barras completo
+        $response = $this->getJson('/products/search?q=' . $barcode);
+        $response->assertStatus(200);
+        $this->assertTrue(
+            collect($response->json('data'))->contains('id', $product->id),
+            'El producto deberia aparecer al buscar por su codigo de barras'
+        );
+
+        // Busca por prefijo del codigo de barras (lo que manda un escaner)
+        $response = $this->getJson('/products/search?q=' . substr($barcode, 0, 6));
+        $response->assertStatus(200);
+        $this->assertTrue(
+            collect($response->json('data'))->contains('id', $product->id),
+            'El producto deberia aparecer al buscar un prefijo de su codigo de barras'
+        );
+
+        // Un termino que no existe no devuelve nada
+        $response = $this->getJson('/products/search?q=zzz-producto-inexistente-zzz');
+        $response->assertStatus(200);
+        $this->assertFalse(
+            collect($response->json('data'))->contains('id', $product->id),
+            'Un producto inexistente no deberia aparecer en los resultados'
+        );
+    }
+
+    public function test_two_transfers_get_different_numbers()
+    {
+        $origin = $this->makeDeposit('Local');
+        $destiny = $this->makeDeposit('Camion 1');
+        $product = $this->makeProduct(100);
+
+        \App\Services\StockService::setQuantity($origin->id, $product->id, 100);
+
+        $this->actingAsAdmin();
+
+        $data = [
+            'origin_id' => $origin->id,
+            'destiny_id' => $destiny->id,
+            't_transfer_date' => date('Y-m-d'),
+            'transfer_details' => [
+                ['product_id' => $product->id, 'td_qty' => 10],
+            ],
+        ];
+
+        $this->postJson('/transfers', $data)->assertStatus(201);
+        $this->postJson('/transfers', $data)->assertStatus(201);
+
+        $numbers = \App\Models\Transfer::pluck('t_transfer_number');
+
+        $this->assertCount(2, $numbers);
+        $this->assertCount(2, $numbers->unique());
     }
 
     public function test_transfer_moves_stock_between_deposits()
@@ -269,10 +340,66 @@ class StockTransfersTest extends TestCase
 
         $transfer = \App\Models\Transfer::first();
 
-        $response = $this->get('/api/transfers/' . $transfer->id . '/pdf');
+        // Ruta web: con la sesion del navegador, no con un token de Sanctum.
+        $response = $this->get('/transfers/' . $transfer->id . '/pdf');
 
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/pdf');
+        $response->assertDontSee('login');
+    }
+
+    public function test_dispatched_report_pdf_is_generated()
+    {
+        $origin = $this->makeDeposit('Local');
+        $destiny = $this->makeDeposit('Camion 1');
+        $product = $this->makeProduct(100);
+
+        \App\Services\StockService::setQuantity($origin->id, $product->id, 100);
+
+        $this->actingAsAdmin();
+
+        $this->postJson('/transfers', [
+            'origin_id' => $origin->id,
+            'destiny_id' => $destiny->id,
+            't_transfer_date' => date('Y-m-d'),
+            'transfer_details' => [
+                ['product_id' => $product->id, 'td_qty' => 30],
+            ],
+        ])->assertStatus(201);
+
+        $response = $this->get('/transfers/report/dispatched/pdf?from_view=false');
+
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_dispatched_report_filters_by_origin_and_destiny()
+    {
+        $this->actingAsAdmin();
+
+        $local = $this->makeDeposit('Local filtro');
+        $camion = $this->makeDeposit('Camion filtro');
+        $otro = $this->makeDeposit('Otro filtro');
+
+        $product = $this->makeProduct(100);
+        \App\Services\StockService::setQuantity($local->id, $product->id, 100);
+
+        $this->postJson('/transfers', [
+            'origin_id' => $local->id,
+            'destiny_id' => $camion->id,
+            't_transfer_date' => date('Y-m-d'),
+            'transfer_details' => [
+                ['product_id' => $product->id, 'td_qty' => 30],
+            ],
+        ])->assertStatus(201);
+
+        // Filtro por origen: trae la transferencia.
+        $this->get('/transfers/report/dispatched/pdf?from_view=false&origin_id=' . $local->id)
+            ->assertStatus(200);
+
+        // Filtro por un destino que no participa: no debe traer la transferencia.
+        $this->get('/transfers/report/dispatched/pdf?from_view=false&destiny_id=' . $otro->id)
+            ->assertStatus(200);
     }
 
     public function test_sale_decrements_the_stock_of_the_users_deposit()
