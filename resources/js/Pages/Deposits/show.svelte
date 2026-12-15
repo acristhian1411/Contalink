@@ -2,6 +2,7 @@
 	// @ts-nocheck
 	import { router } from '@inertiajs/svelte';
 	import { formatNumber } from '@components/utilities/NumberFormat.js';
+	import QuantityInput from '@components/utilities/QuantityInput.svelte';
 
 	export let deposit;
 	export let stock = [];
@@ -11,20 +12,61 @@
 		router.visit(route);
 	}
 
-	let showAdjust = false;
-	let adjustProduct = '';
-	let adjustQuantity = '';
-	let adjustError = null;
-
-	function toggleAdjust() {
-		showAdjust = !showAdjust;
-		adjustProduct = '';
-		adjustQuantity = '';
-		adjustError = null;
+	function printPdf() {
+		window.open(`/deposits/${deposit.id}/stock/pdf`, '_blank');
 	}
 
-	async function saveAdjust() {
-		adjustError = null;
+	let editing = false;
+	let saving = null;
+	let rowErrors = {};
+	let saveAllError = null;
+
+	// Cantidad editada por el usuario, indexada por product_id.
+	// Se reasigna (no se muta) para que Svelte la trate como fuente reactiva.
+	let drafts = {};
+
+	function toggleAdjust() {
+		editing = !editing;
+		drafts = {};
+		rowErrors = {};
+		saveAllError = null;
+	}
+
+	// Filas cuya cantidad sigue distinta del valor guardado en el servidor.
+	function changedRows() {
+		return stock.filter((row) => {
+			const draft = drafts[row.product_id];
+			return draft !== undefined && Number(draft) !== Number(row.dp_quantity);
+		});
+	}
+
+	// Se lee drafts directamente en el template para que Svelte lo registre
+	// como dependencia reactiva (dentro de una funcion no lo puede detectar).
+	$: changedCount = (Object.keys(drafts).length, changedRows().length);
+
+	function setDraft(row, value) {
+		drafts = { ...drafts, [row.product_id]: value };
+		rowErrors = { ...rowErrors, [row.product_id]: undefined };
+	}
+
+	async function saveRow(row) {
+		const ok = await persistRow(row);
+
+		if (ok) {
+			const next = { ...drafts };
+			delete next[row.product_id];
+			drafts = next;
+			await router.reload({ only: ['stock'] });
+		}
+
+		return ok;
+	}
+
+	// Envia la cantidad de una fila al servidor. No recarga la pagina.
+	async function persistRow(row) {
+		const productId = row.product_id;
+		saving = productId;
+		rowErrors = { ...rowErrors, [productId]: undefined };
 
 		try {
 			const response = await fetch(`/deposits/${deposit.id}/stock`, {
@@ -35,22 +77,46 @@
 					'X-Requested-With': 'XMLHttpRequest',
 				},
 				body: JSON.stringify({
-					product_id: Number(adjustProduct),
-					dp_quantity: Number(adjustQuantity),
+					product_id: Number(productId),
+					dp_quantity: Number(drafts[productId] ?? row.dp_quantity),
 				}),
 			});
 
-			const data = await response.json();
+			const data = await response.json().catch(() => ({}));
 
 			if (!response.ok) {
-				adjustError = data.error ?? data.message ?? 'No se pudo actualizar el stock';
-				return;
+				rowErrors = { ...rowErrors, [productId]: data.message ?? data.error ?? 'No se pudo actualizar el stock' };
+				return false;
 			}
 
-			showAdjust = false;
-			router.reload({ only: ['stock'] });
+			return true;
 		} catch (e) {
-			adjustError = 'Error de red';
+			rowErrors = { ...rowErrors, [productId]: 'Error de red' };
+			return false;
+		} finally {
+			saving = null;
+		}
+	}
+
+	async function saveAll() {
+		saveAllError = null;
+		const rows = changedRows();
+		let failed = false;
+
+		for (const row of rows) {
+			const ok = await persistRow(row);
+
+			if (!ok) {
+				failed = true;
+			}
+		}
+
+		await router.reload({ only: ['stock'] });
+
+		if (failed) {
+			saveAllError = 'Algunas filas no se pudieron guardar.';
+		} else {
+			drafts = {};
 		}
 	}
 </script>
@@ -93,42 +159,31 @@
 	<div class="mt-8">
 		<div class="flex items-center justify-between mb-2">
 			<h2 class="text-xl font-bold">Stock del depósito</h2>
-			<button class="btn btn-sm btn-primary" on:click={toggleAdjust}>
-				{showAdjust ? 'Cancelar' : 'Ajustar stock'}
-			</button>
+			<div class="flex items-center gap-2">
+				<button class="btn btn-sm btn-accent" on:click={printPdf}>Imprimir PDF</button>
+				{#if editing}
+					<button
+						class="btn btn-sm btn-success"
+						on:click={saveAll}
+						disabled={changedCount === 0 || saving !== null}
+					>
+						{saving !== null ? 'Guardando...' : `Guardar todo (${changedCount})`}
+					</button>
+				{/if}
+				<button class="btn btn-sm btn-primary" on:click={toggleAdjust}>
+					{editing ? 'Cancelar' : 'Ajustar stock'}
+				</button>
+			</div>
 		</div>
 
-		{#if showAdjust}
-			<div class="bg-base-200 p-4 rounded-lg mb-4 grid grid-cols-3 gap-2 items-end">
-				<div>
-					<label class="block text-sm font-medium mb-1" for="adj-product">Producto</label>
-					<select
-						id="adj-product"
-						class="w-full border rounded px-2 py-1"
-						bind:value={adjustProduct}
-					>
-						<option value="">Seleccionar...</option>
-						{#each stock as row}
-							<option value={row.product_id}>{row.product?.product_name}</option>
-						{/each}
-					</select>
-				</div>
-				<div>
-					<label class="block text-sm font-medium mb-1" for="adj-qty">Cantidad</label>
-					<input
-						id="adj-qty"
-						type="number"
-						step="0.001"
-						min="0"
-						class="w-full border rounded px-2 py-1"
-						bind:value={adjustQuantity}
-					/>
-				</div>
-				<button class="btn btn-primary" on:click={saveAdjust}>Guardar</button>
-				{#if adjustError}
-					<p class="text-red-500 text-sm col-span-3">{adjustError}</p>
-				{/if}
-			</div>
+		{#if editing}
+			<p class="text-sm text-gray-500 mb-2">
+				Edita la cantidad de cada fila y guarda con el botón ✓ o con "Guardar todo".
+			</p>
+		{/if}
+
+		{#if saveAllError}
+			<p class="text-red-500 text-sm mb-2">{saveAllError}</p>
 		{/if}
 
 		{#if stock.length === 0}
@@ -145,11 +200,27 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each stock as row}
+						{#each stock as row (row.product_id)}
 							<tr class="hover">
 								<td class="text-center">{row.product?.product_name ?? 'N/A'}</td>
 								<td class="text-center">{row.product?.measurementUnit?.unit_abbreviation ?? 'u'}</td>
-								<td class="text-center">{formatNumber(row.dp_quantity)}</td>
+								<td class="text-center">
+									{#if editing}
+										<QuantityInput
+											quantity={drafts[row.product_id] ?? String(row.dp_quantity)}
+											step={row.product?.measurement_unit?.allows_decimals ? '0.001' : '1'}
+											label={`Cantidad de ${row.product?.product_name ?? 'producto'}`}
+											saving={saving === row.product_id}
+											on:input={(e) => setDraft(row, e.detail)}
+											on:save={() => saveRow(row)}
+										/>
+										{#if rowErrors[row.product_id]}
+											<p class="text-red-500 text-xs mt-1">{rowErrors[row.product_id]}</p>
+										{/if}
+									{:else}
+										{formatNumber(row.dp_quantity)}
+									{/if}
+								</td>
 								<td class="text-center">{formatNumber(row.product?.product_cost_price ?? 0)}</td>
 							</tr>
 						{/each}

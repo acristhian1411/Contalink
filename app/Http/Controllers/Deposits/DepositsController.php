@@ -7,6 +7,7 @@ use App\Models\Deposit;
 use App\Models\DepositProduct;
 use App\Models\Persons;
 use App\Services\StockService;
+use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -212,6 +213,36 @@ class DepositsController extends ApiController
     }
 
     /**
+     * PDF con el stock actual del deposito.
+     */
+    public function stockPdf($id)
+    {
+        try {
+            $deposit = Deposit::with('person')->findOrFail($id);
+
+            $stock = DepositProduct::with('product.measurementUnit')
+                ->where('deposit_id', $deposit->id)
+                ->orderBy('id')
+                ->get();
+
+            $pdf = PDF::loadView('Deposits.StockReport', [
+                'deposit' => $deposit,
+                'stock' => $stock,
+                'date' => date('Y-m-d'),
+            ]);
+
+            return response()->stream(function () use ($pdf) {
+                echo $pdf->stream();
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="stock_deposito_' . $deposit->id . '.pdf"',
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo generar el reporte'], 500);
+        }
+    }
+
+    /**
      * Ajusta el stock de un producto en el deposito (carga manual).
      */
     public function adjustStock(Request $request, $id)
@@ -226,17 +257,21 @@ class DepositsController extends ApiController
 
             $product = \App\Models\Products::with('measurementUnit')->findOrFail($validated['product_id']);
 
-            if ($product->measurementUnit && !\App\Validators\QuantityValidator::validate(
-                $validated['dp_quantity'],
-                $product->measurementUnit
-            )) {
-                throw new \Exception(
-                    "Producto {$product->product_name}: " .
-                    \App\Validators\QuantityValidator::getErrorMessage(
+            // El ajuste manual admite cantidad 0 (producto agotado), a diferencia
+            // de las ventas y compras donde la cantidad debe ser mayor que cero.
+            if ($product->measurementUnit) {
+                try {
+                    \App\Validators\QuantityValidator::validateAllowingZero(
                         $validated['dp_quantity'],
                         $product->measurementUnit
-                    )
-                );
+                    );
+                } catch (\App\Utils\QuantityValidationException $e) {
+                    return response()->json([
+                        'error' => $e->getMessage(),
+                        'message' => "Producto {$product->product_name}: " . $e->getMessage(),
+                        'details' => ['dp_quantity' => [$e->getMessage()]],
+                    ], 422);
+                }
             }
 
             StockService::setQuantity(

@@ -248,6 +248,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{id}', [DepositsController::class, 'show'])->middleware('permission:deposits.show')->name('show');
         Route::get('/{id}/edit', [DepositsController::class, 'edit'])->middleware('permission:deposits.update')->name('edit');
         Route::get('/{id}/stock', [DepositsController::class, 'stock'])->middleware('permission:deposits.show')->name('stock');
+        Route::get('/{id}/stock/pdf', [DepositsController::class, 'stockPdf'])->middleware('permission:deposits.show')->name('stock.pdf');
         Route::post('/', [DepositsController::class, 'store'])->middleware('permission:deposits.create')->name('store');
         Route::put('/{id}', [DepositsController::class, 'update'])->middleware('permission:deposits.update')->name('update');
         Route::put('/{id}/stock', [DepositsController::class, 'adjustStock'])->middleware('permission:deposits.update')->name('stock.update');

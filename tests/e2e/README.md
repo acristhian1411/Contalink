@@ -46,6 +46,7 @@ tests/e2e/
 ├── fixtures/auth.js     # login() reutilizable y lectura de props de Inertia
 ├── auth.spec.js        # login ok / login fallido / logout / redirect
 ├── dashboard.spec.js   # dashboard autenticado y persistencia de sesion
+├── deposits.spec.js    # PDF del stock y ajuste de stock en linea
 └── navigation.spec.js  # smoke de cada modulo del sidebar
 ```
 
@@ -69,6 +70,8 @@ Lo crea `database/seeders/UserSeeder.php`:
 - El tag `<script data-page>` solo refleja la carga inicial del documento:
   tras una navegacion SPA de Inertia hay que recargar para leer las props
   actuales del servidor (ver `inertiaProps`).
+- Los tests de ajuste de stock usan filas distintas del mismo deposito para
+  no pisarse entre si al correr en paralelo.
 
 ## Limitaciones
 
