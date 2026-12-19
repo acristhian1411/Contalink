@@ -67,23 +67,34 @@ class UsersController extends ApiController
     /**
      * Store a newly created resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * @param  \App\Http\Requests\SecureUserRequest  $request
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function store(SecureUserRequest $request)
     {
         try {
             $user = User::create($request->validated());
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('users.index')->with('success', 'Usuario creado con éxito');
+            }
+
             return response()->json(['message' => 'Registro creado con exito', 'data' => $user]);
         } catch (\Illuminate\Validation\ValidationException $e) {
-            // dd($e);
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo crear registro'], 400);
         }
     }
@@ -121,8 +132,8 @@ class UsersController extends ApiController
     /**
      * Update the specified resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * @param  \App\Http\Requests\SecureUserRequest  $request
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function update(SecureUserRequest $request, $id)
     {
@@ -131,15 +142,27 @@ class UsersController extends ApiController
             $User = User::findOrFail($id);
             $User->update($request->validated());
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('users.index')->with('success', 'Usuario actualizado con éxito');
+            }
+
             // Return a success response
             return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $User]);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar los datos'], 500);
         }
     }
@@ -148,16 +171,24 @@ class UsersController extends ApiController
      * Remove the specified resource from storage.
      *
      * @param  int  $id
-     * @return \Illuminate\Http\JsonResponse
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
             $User = User::findOrFail($id);
             $User->delete();
 
+            if (! $request->wantsJson()) {
+                return back()->with('success', 'Usuario eliminado con éxito');
+            }
+
             return response()->json(['message' => 'Eliminado con exito']);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo eliminar los datos'], 500);
         }
     }

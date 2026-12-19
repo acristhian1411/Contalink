@@ -50,6 +50,7 @@ class StockTransfersTest extends TestCase
             'sales.create', 'sales.index', 'sales.show',
             'tills.index', 'tills.show',
             'products.index',
+            'users.create', 'users.update',
         ];
         foreach ($permissions as $permission) {
             Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
@@ -164,6 +165,115 @@ class StockTransfersTest extends TestCase
 
         $this->assertCount(2, $numbers);
         $this->assertCount(2, $numbers->unique());
+    }
+
+    public function test_inertia_transfer_redirects_after_successful_creation()
+    {
+        $origin = $this->makeDeposit('Local');
+        $destiny = $this->makeDeposit('Camion 1');
+        $product = $this->makeProduct(100);
+
+        \App\Services\StockService::setQuantity($origin->id, $product->id, 100);
+        $this->actingAsAdmin();
+
+        $response = $this->withHeaders([
+            'X-Inertia' => 'true',
+            'Accept' => 'text/html, application/xhtml+xml',
+            'Referer' => route('transfers.index'),
+        ])->post('/transfers', [
+            'origin_id' => $origin->id,
+            'destiny_id' => $destiny->id,
+            't_transfer_date' => date('Y-m-d'),
+            'transfer_details' => [
+                ['product_id' => $product->id, 'td_qty' => 10],
+            ],
+        ]);
+
+        $response->assertRedirect(route('transfers.index'));
+        $response->assertSessionHas('success', 'Transferencia creada con éxito');
+    }
+
+    public function test_inertia_transfer_validation_redirects_with_field_errors()
+    {
+        $deposit = $this->makeDeposit('Local');
+        $product = $this->makeProduct();
+        $this->actingAsAdmin();
+
+        $response = $this->withHeaders([
+            'X-Inertia' => 'true',
+            'Accept' => 'text/html, application/xhtml+xml',
+            'Referer' => route('transfers.index'),
+        ])->post('/transfers', [
+            'origin_id' => $deposit->id,
+            'destiny_id' => $deposit->id,
+            't_transfer_date' => date('Y-m-d'),
+            'transfer_details' => [
+                ['product_id' => $product->id, 'td_qty' => 1],
+            ],
+        ]);
+
+        $response->assertRedirect(route('transfers.index'));
+        $response->assertSessionHasErrors('destiny_id');
+    }
+
+    public function test_deposit_form_redirects_while_json_clients_keep_json()
+    {
+        $this->actingAsAdmin();
+
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'Accept' => 'text/html, application/xhtml+xml',
+            'Referer' => route('deposits.index'),
+        ])->post('/deposits', [
+            'deposit_desc' => 'Depósito Inertia ' . uniqid(),
+            'deposit_is_main' => false,
+            'deposit_is_active' => true,
+        ])->assertRedirect(route('deposits.index'))
+            ->assertSessionHas('success', 'Depósito creado con éxito');
+
+        $this->postJson('/deposits', [
+            'deposit_desc' => 'Depósito JSON ' . uniqid(),
+            'deposit_is_main' => false,
+            'deposit_is_active' => true,
+        ])->assertStatus(201)
+            ->assertJsonStructure(['data' => ['id']]);
+    }
+
+    public function test_user_form_redirects_while_json_clients_keep_json()
+    {
+        $this->actingAsAdmin();
+        $personId = User::where('email', 'test-admin-transfers@example.com')->value('person_id');
+        $inertiaUser = User::create([
+            'name' => 'Usuario anterior',
+            'email' => 'inertia-' . uniqid() . '@example.test',
+            'password' => Hash::make('StrongPass123!'),
+            'person_id' => $personId,
+        ]);
+
+        $inertiaData = [
+            'name' => 'Usuario actualizado ' . uniqid(),
+            'email' => $inertiaUser->email,
+        ];
+
+        $this->withHeaders([
+            'X-Inertia' => 'true',
+            'Accept' => 'text/html, application/xhtml+xml',
+            'Referer' => route('users.index'),
+        ])->put("/users/{$inertiaUser->id}", $inertiaData)
+            ->assertRedirect(route('users.index'))
+            ->assertSessionHas('success', 'Usuario actualizado con éxito');
+
+        $jsonUser = User::create([
+            'name' => 'Usuario JSON anterior',
+            'email' => 'json-' . uniqid() . '@example.test',
+            'password' => 'StrongPass123!',
+            'person_id' => $personId,
+        ]);
+        $jsonData = ['name' => 'Usuario JSON actualizado', 'email' => $jsonUser->email];
+
+        $this->putJson("/users/{$jsonUser->id}", $jsonData)
+            ->assertOk()
+            ->assertJsonPath('data.email', $jsonData['email']);
     }
 
     public function test_transfer_moves_stock_between_deposits()

@@ -150,6 +150,10 @@
 </svelte:head>
 
 <form on:submit|preventDefault={handleSubmit}>
+	{#if errors?.general}
+		<p class="mb-4 text-sm text-error">{errors.general}</p>
+	{/if}
+
 	<header class="mb-5 flex flex-wrap items-center justify-between gap-3">
 		<div>
 			<p class="text-sm opacity-60">Administración › Transferencias › {edit ? 'Editar' : 'Nueva'}</p>

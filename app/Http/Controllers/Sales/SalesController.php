@@ -148,9 +148,19 @@ class SalesController extends WebController
             return redirect()->back()->with('success', 'Venta creada con éxito');
         } catch (QuantityValidationException $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->getErrors());
+            }
+
             return response()->json(['errors' => $e->getErrors(), 'message' => 'Problemas con la venta'], 422);
         } catch (\Exception $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'Ocurrió un error mientras se creaba la venta'], 500);
         }
     }
@@ -218,7 +228,17 @@ class SalesController extends WebController
             }
 
             return redirect()->route('sales.index')->with('success', 'Venta actualizada con éxito');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar los datos'], 500);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar los datos'], 500);
         }
     }
@@ -275,6 +295,11 @@ class SalesController extends WebController
             return redirect()->back()->with('success', 'Venta eliminada con éxito');
         } catch (\Exception $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo eliminar la venta'], 500);
         }
     }

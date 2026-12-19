@@ -104,6 +104,10 @@
 		</label>
 	</div>
 
+	{#if form.errors?.general}
+		<p class="col-span-2 text-sm text-red-500">{form.errors.general}</p>
+	{/if}
+
 	<div class="col-span-2 flex gap-2 mt-4">
 		<button class="btn btn-primary" type="submit" disabled={form.processing}>
 			{form.processing ? 'Guardando...' : 'Guardar'}

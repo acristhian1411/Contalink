@@ -104,8 +104,15 @@ class TransfersController extends ApiController
             ]);
 
             if ((int) $validated['origin_id'] === (int) $validated['destiny_id']) {
+                $message = 'El deposito destino debe ser distinto al origen';
+                if (! $request->wantsJson()) {
+                    return back()->withErrors([
+                        'destiny_id' => 'El deposito destino debe ser distinto al origen.',
+                    ]);
+                }
+
                 return response()->json([
-                    'error' => 'El deposito destino debe ser distinto al origen',
+                    'error' => $message,
                     'message' => 'Los datos no son correctos',
                     'errors' => ['destiny_id' => ['El deposito destino debe ser distinto al origen.']],
                     'details' => ['destiny_id' => ['El deposito destino debe ser distinto al origen.']],
@@ -114,20 +121,36 @@ class TransfersController extends ApiController
 
             $transfer = $this->storeTransfer($validated, $request->user()?->person_id);
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('transfers.index')->with('success', 'Transferencia creada con éxito');
+            }
+
             return response()->json(['message' => 'Transferencia creada con exito', 'data' => $transfer], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\App\Utils\QuantityValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->getErrors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Problemas con la transferencia',
                 'details' => $e->getErrors(),
             ], 422);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo crear la transferencia'], 500);
         }
     }
@@ -167,8 +190,22 @@ class TransfersController extends ApiController
             $transfer = Transfer::findOrFail($id);
             $transfer->update($validated);
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('transfers.index')->with('success', 'Transferencia actualizada con éxito');
+            }
+
             return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $transfer]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
+            return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar el registro'], 500);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar el registro'], 500);
         }
     }
@@ -176,7 +213,7 @@ class TransfersController extends ApiController
     /**
      * Reverse a transfer: devuelve el stock al deposito de origen.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
             DB::beginTransaction();
@@ -196,9 +233,17 @@ class TransfersController extends ApiController
 
             DB::commit();
 
+            if (! $request->wantsJson()) {
+                return back()->with('success', 'Transferencia anulada con éxito');
+            }
+
             return response()->json(['message' => 'Transferencia anulada con exito']);
         } catch (\Exception $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
 
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo anular la transferencia'], 500);
         }

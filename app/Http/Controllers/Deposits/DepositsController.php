@@ -93,14 +93,26 @@ class DepositsController extends ApiController
 
             $deposit = Deposit::create($validated);
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('deposits.index')->with('success', 'Depósito creado con éxito');
+            }
+
             return response()->json(['message' => 'Registro creado con exito', 'data' => $deposit], 201);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo crear el registro'], 500);
         }
     }
@@ -167,14 +179,26 @@ class DepositsController extends ApiController
             $deposit = Deposit::findOrFail($id);
             $deposit->update($validated);
 
+            if (! $request->wantsJson()) {
+                return redirect()->route('deposits.index')->with('success', 'Depósito actualizado con éxito');
+            }
+
             return response()->json(['message' => 'Registro Actualizado con exito', 'data' => $deposit]);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
                 'details' => method_exists($e, 'errors') ? $e->errors() : null,
             ], 422);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo actualizar el registro'], 500);
         }
     }
@@ -182,14 +206,22 @@ class DepositsController extends ApiController
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
         try {
             $deposit = Deposit::findOrFail($id);
             $deposit->delete();
 
+            if (! $request->wantsJson()) {
+                return back()->with('success', 'Depósito eliminado con éxito');
+            }
+
             return response()->json(['message' => 'Eliminado con exito']);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo eliminar el registro'], 500);
         }
     }

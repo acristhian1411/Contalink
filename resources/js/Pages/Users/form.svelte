@@ -84,6 +84,10 @@
 		/>
 	{/if}
 
+	{#if form.errors?.general}
+		<p class="text-sm text-red-500">{form.errors.general}</p>
+	{/if}
+
 	<div class="flex gap-2 mt-4">
 		<button
 			class="btn btn-primary"

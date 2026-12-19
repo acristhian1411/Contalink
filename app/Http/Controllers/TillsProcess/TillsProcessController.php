@@ -12,19 +12,16 @@ use App\Http\Controllers\Tills\TillsController;
 use Illuminate\Support\Facades\DB;
 
 class TillsProcessController extends ApiController{
-    /**
-     * Inertia sends X-Inertia: true and Accept: text/html, so wantsJson() is always false for it.
-     */
-    private function isInertia(Request $request): bool
+    private function wantsJsonResponse(Request $request): bool
     {
-        return $request->header('X-Inertia') === 'true' || $request->wantsJson();
+        return $request->header('X-Inertia') !== 'true' && $request->wantsJson();
     }
 
     /**
      * processes a cash opening 
      * @param int $till_id
      * @param int $amount
-     * @return \Illuminate\Http\Response
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function cashOpening(Request $request){
         $rules = [
@@ -60,19 +57,19 @@ class TillsProcessController extends ApiController{
                 ]);
                 $detProofPayment->store($proofs);
                 DB::commit();
-                if ($this->isInertia($request)) {
+                if ($this->wantsJsonResponse($request)) {
                     return response()->json(['message'=>'Caja abierta con exito']);
                 }
                 return back()->with('success', 'Caja abierta con éxito');
             }catch(\Illuminate\Validation\ValidationException $e){
                 DB::rollback();
-                if ($this->isInertia($request)) {
+                if ($this->wantsJsonResponse($request)) {
                     return response()->json(['message'=>'Los datos enviados no son correctos','errors'=>$e->errors()],422);
                 }
                 return back()->withErrors($e->errors());
             }catch(\Exception $e){
                 DB::rollback();
-                if ($this->isInertia($request)) {
+                if ($this->wantsJsonResponse($request)) {
                     return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo abrir la caja'],500);
                 }
                 return back()->withErrors(['general' => $e->getMessage()]);
@@ -83,7 +80,7 @@ class TillsProcessController extends ApiController{
      * processes a cash closing
      * @param int $till_id
      * @param int $amount
-     * @return \Illuminate\Http\Response
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function close(Request $request){
         $rules = [
@@ -122,20 +119,20 @@ class TillsProcessController extends ApiController{
                 $detProofPayment->store($proofs);
                 
                 DB::commit();
-                if ($this->isInertia($request)) {
+                if ($this->wantsJsonResponse($request)) {
                     return response()->json(['message'=>'Caja cerrada con exito']);
                 }
                 return back()->with('success', 'Caja cerrada con éxito');
             
         }catch(\Illuminate\Validation\ValidationException $e){
             DB::rollback();
-            if ($this->isInertia($request)) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json(['message'=>'Los datos enviados no son correctos','errors'=>$e->errors()],422);
             }
             return back()->withErrors($e->errors());
         }catch(\Exception $e){
             DB::rollback();
-            if ($this->isInertia($request)) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo cerrar la caja'],500);
             }
             return back()->withErrors(['general' => $e->getMessage()]);
@@ -146,7 +143,7 @@ class TillsProcessController extends ApiController{
      * processes a cash deposit
      * @param int $till_id
      * @param int $amount
-     * @return \Illuminate\Http\Response
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
     public function deposit(Request $request){
         $rules = [
@@ -183,20 +180,20 @@ class TillsProcessController extends ApiController{
             $detProofPayment->store($proofs);
             
             DB::commit();
-            if ($this->isInertia($request)) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json(['message'=>'Deposito realizado con exito']);
             }
             return back()->with('success', 'Depósito realizado con éxito');
             
         }catch(\Illuminate\Validation\ValidationException $e){
             DB::rollback();
-            if ($this->isInertia($request)) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json(['message'=>'Los datos enviados no son correctos','errors'=>$e->errors()],422);
             }
             return back()->withErrors($e->errors());
         }catch(\Exception $e){
             DB::rollback();
-            if ($this->isInertia($request)) {
+            if ($this->wantsJsonResponse($request)) {
                 return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo realizar el deposito'],500);
             }
             return back()->withErrors(['general' => $e->getMessage()]);
@@ -207,7 +204,7 @@ class TillsProcessController extends ApiController{
     * processes a transfer between tills
     * @param int $id the origin till
     * @param  \Illuminate\Http\Request  $request
-    * @return \Illuminate\Http\JsonResponse
+    * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
     */
     public function transfer(Request $req,$id){
         $rules = [
@@ -224,14 +221,14 @@ class TillsProcessController extends ApiController{
         $till_amount = $tills->showTillAmount($till_data, (int) $id);
 
         if ($till_amount === false) {
-            if ($this->isInertia($req)) {
+            if ($this->wantsJsonResponse($req)) {
                 return response()->json(['error'=>'La caja está cerrada','message'=>'La caja está cerrada'],400);
             }
             return back()->withErrors(['t_transfer_amount' => 'La caja está cerrada']);
         }
 
         if ($till_amount < $req->t_transfer_amount){
-            if ($this->isInertia($req)) {
+            if ($this->wantsJsonResponse($req)) {
                 return response()->json(['error'=>'No hay suficiente efectivo en la caja para realizar la transferencia','message'=>'No hay suficiente efectivo en la caja para realizar la transferencia'],400);
             }
             return back()->withErrors(['t_transfer_amount' => 'No hay suficiente efectivo en la caja para realizar la transferencia']);
@@ -292,19 +289,19 @@ class TillsProcessController extends ApiController{
             ]);
             $detProofPayment->store($proofs);
             DB::commit();
-            if ($this->isInertia($req)) {
+            if ($this->wantsJsonResponse($req)) {
                 return response()->json(['message'=>'Transferencia realizada con exito']);
             }
             return back()->with('success', 'Transferencia realizada con éxito');
         }catch(\Illuminate\Validation\ValidationException $e){
             DB::rollback();
-            if ($this->isInertia($req)) {
+            if ($this->wantsJsonResponse($req)) {
                 return response()->json(['message'=>'Los datos enviados no son correctos','errors'=>$e->errors()],422);
             }
             return back()->withErrors($e->errors());
         }catch(\Exception $e){
             DB::rollback();
-            if ($this->isInertia($req)) {
+            if ($this->wantsJsonResponse($req)) {
                 return response()->json(['error'=>$e->getMessage(),'message'=>'No se pudo realizar la transferencia'],500);
             }
             return back()->withErrors(['general' => $e->getMessage()]);

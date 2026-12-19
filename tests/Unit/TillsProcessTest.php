@@ -108,7 +108,7 @@ class TillsProcessTest extends TestCase
     {
         $response = $this->openTill();
 
-        $this->assertSame(200, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
         $this->assertTrue((bool) DB::table('tills')->where('id', 1)->value('till_status'));
         $this->assertSame(1, DB::table('till_details')->where('td_desc', 'Apertura de Caja')->count());
         $this->assertSame(1, DB::table('till_detail_proof_payments')->count());
@@ -131,8 +131,8 @@ class TillsProcessTest extends TestCase
     }
 
     /**
-     * Si el movimiento falla, la transaccion debe revertirse: la caja no puede
-     * quedar marcada como abierta sin el detalle que la respalda.
+     * Si el movimiento falla, la transaccion debe revertirse y la solicitud
+     * Inertia debe volver al formulario con errores.
      */
     public function test_cash_opening_rolls_back_when_the_detail_cannot_be_saved(): void
     {
@@ -143,29 +143,41 @@ class TillsProcessTest extends TestCase
             'person_id' => 999,
         ]);
         $request->headers->set('X-Inertia', 'true');
+        $request->headers->set('Accept', 'text/html, application/xhtml+xml');
 
         $response = (new TillsProcessController())->cashOpening($request);
 
-        $this->assertSame(500, $response->getStatusCode());
+        $this->assertSame(302, $response->getStatusCode());
         $this->assertNull(DB::table('tills')->where('id', 1)->value('till_status'));
         $this->assertSame(0, DB::table('till_details')->count());
         $this->assertSame(0, DB::table('till_detail_proof_payments')->count());
     }
 
     /**
-     * Inertia manda Accept: text/html, no application/json: wantsJson() es
-     * false y la respuesta seria un 302 sin cuerpo, por lo que el error nunca
-     * llega al onError del frontend.
+     * Las solicitudes Inertia deben seguir el flujo de redireccion y flash de
+     * Laravel, no recibir JSON que el adaptador no puede procesar.
      */
-    public function test_inertia_requests_get_a_json_response_instead_of_a_redirect(): void
+    public function test_inertia_requests_redirect_after_successful_cash_opening(): void
     {
         $response = $this->openTill();
 
+        $this->assertSame(302, $response->getStatusCode());
+        $this->assertTrue((bool) DB::table('tills')->where('id', 1)->value('till_status'));
+    }
+
+    public function test_json_requests_keep_a_json_response(): void
+    {
+        $request = Request::create('/tills/1/open', 'POST', [
+            'till_id' => 1,
+            'td_amount' => 150000,
+            'person_id' => 1,
+        ]);
+        $request->headers->set('Accept', 'application/json');
+
+        $response = (new TillsProcessController())->cashOpening($request);
+
         $this->assertSame(200, $response->getStatusCode());
-        $this->assertSame(
-            'application/json',
-            $response->headers->get('Content-Type')
-        );
+        $this->assertSame('application/json', $response->headers->get('Content-Type'));
         $this->assertStringContainsString('Caja abierta', $response->getContent());
     }
 

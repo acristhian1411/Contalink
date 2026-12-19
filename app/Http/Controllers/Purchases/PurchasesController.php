@@ -71,6 +71,13 @@ class PurchasesController extends WebController
                 $product = Products::with('measurementUnit')->find($detail['product_id']);
 
                 if (!$product) {
+                    DB::rollBack();
+                    if (! $request->wantsJson()) {
+                        return back()->withErrors([
+                            'purchase_details' => "Producto con ID {$detail['product_id']} no encontrado",
+                        ]);
+                    }
+
                     return response()->json([
                         'error' => "Producto con ID {$detail['product_id']} no encontrado",
                         'message' => 'Producto no encontrado',
@@ -78,8 +85,14 @@ class PurchasesController extends WebController
                 }
 
                 if ($product->measurementUnit && !QuantityValidator::validate($detail['pd_qty'], $product->measurementUnit)) {
+                    $error = "Error en producto '{$product->product_name}': " . QuantityValidator::getErrorMessage($detail['pd_qty'], $product->measurementUnit);
+                    DB::rollBack();
+                    if (! $request->wantsJson()) {
+                        return back()->withErrors(['purchase_details' => $error]);
+                    }
+
                     return response()->json([
-                        'error' => "Error en producto '{$product->product_name}': " . QuantityValidator::getErrorMessage($detail['pd_qty'], $product->measurementUnit),
+                        'error' => $error,
                         'message' => 'Cantidad inválida para la unidad de medida del producto',
                     ], 400);
                 }
@@ -90,6 +103,11 @@ class PurchasesController extends WebController
 
             // showTillAmount devuelve false si la caja esta cerrada.
             if ($tillAmount === false) {
+                DB::rollBack();
+                if (! $request->wantsJson()) {
+                    return back()->withErrors(['till_id' => 'La caja está cerrada']);
+                }
+
                 return response()->json([
                     'error' => 'La caja está cerrada',
                     'message' => 'La caja está cerrada',
@@ -97,6 +115,13 @@ class PurchasesController extends WebController
             }
 
             if ($tillAmount < $purchaseAmount) {
+                DB::rollBack();
+                if (! $request->wantsJson()) {
+                    return back()->withErrors([
+                        'proofPayments' => 'No hay suficiente efectivo en la caja para realizar la compra',
+                    ]);
+                }
+
                 return response()->json([
                     'error' => 'No hay suficiente efectivo en la caja para realizar la compra',
                     'message' => 'No hay suficiente efectivo en la caja para realizar la compra',
@@ -173,6 +198,11 @@ class PurchasesController extends WebController
             return redirect()->route('purchases.index')->with('success', 'Compra creada con éxito');
         } catch (\Illuminate\Validation\ValidationException $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
             return response()->json([
                 'error' => $e->getMessage(),
                 'message' => 'Los datos no son correctos',
@@ -180,6 +210,11 @@ class PurchasesController extends WebController
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'Ocurrió un error mientras se creaba la compra'], 500);
         }
     }
@@ -216,7 +251,17 @@ class PurchasesController extends WebController
             }
 
             return redirect()->route('purchases.index')->with('success', 'Compra actualizada con éxito');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors($e->errors());
+            }
+
+            return response()->json(['error' => $e->getMessage(), 'message' => 'Ocurrió un error mientras se actualizaba el registro'], 500);
         } catch (\Exception $e) {
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'Ocurrió un error mientras se actualizaba el registro'], 500);
         }
     }
@@ -275,6 +320,11 @@ class PurchasesController extends WebController
             return redirect()->back()->with('success', 'Compra eliminada con éxito');
         } catch (\Exception $e) {
             DB::rollBack();
+
+            if (! $request->wantsJson()) {
+                return back()->withErrors(['general' => $e->getMessage()]);
+            }
+
             return response()->json(['error' => $e->getMessage(), 'message' => 'No se pudo eliminar la compra'], 500);
         }
     }
