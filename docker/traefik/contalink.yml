@@ -1,0 +1,27 @@
+http:
+  routers:
+    contalink-http:
+      rule: Host(`contalink.daemon-lab.duckdns.org`)
+      entryPoints:
+        - http
+      middlewares:
+        - contalink-https-redirect
+      service: contalink
+    contalink-https:
+      rule: Host(`contalink.daemon-lab.duckdns.org`)
+      entryPoints:
+        - https
+      service: contalink
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    contalink-https-redirect:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  services:
+    contalink:
+      loadBalancer:
+        servers:
+          - url: http://contalink-web:80
+        passHostHeader: true

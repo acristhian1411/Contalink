@@ -49,6 +49,12 @@ The [Makefile](Makefile) provides shortcuts for common operations. Its Docker Co
 
 The `/up` route is available for health checks. The Nginx container health check uses it.
 
+## Coolify with an external Traefik proxy
+
+The dynamic Traefik configuration for this project is in [docker/traefik/contalink.yml](docker/traefik/contalink.yml). It routes `contalink.daemon-lab.duckdns.org` to the Nginx service over HTTP inside Docker; replace the hostname if you use a different domain. Load this file through Traefik's file provider.
+
+Traefik and the `web` service must share a Docker network. In Coolify, set `PROXY_NETWORK_NAME` to the proxy network's name (commonly `coolify`) and `PROXY_NETWORK_EXTERNAL=true`. The Compose file gives Nginx the stable network alias `contalink-web`, which the Traefik service uses. Keep `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, and `CORS_ALLOWED_ORIGINS` set to the public domain, and keep `FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
+
 ## Existing PostgreSQL volume or authentication errors
 
 The database health check verifies a connection using the configured database name, user, and password. If the `db` service is unhealthy or the app reports `role does not exist` / `password authentication failed`, the existing `postgres_data` volume may have been initialized with different credentials. `POSTGRES_USER` and `POSTGRES_PASSWORD` initialize a new PostgreSQL data directory; changing them does not rename roles or reset passwords in an existing volume. Use the existing database administrator to create/update the configured app role and grant it ownership/permissions, or configure the app to use the existing role. Do not run `docker compose down --volumes` unless you intend to delete the database.
