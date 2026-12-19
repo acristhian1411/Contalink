@@ -91,6 +91,10 @@ Antes de instalar el proyecto, asegúrate de tener instalado:
 - PostgreSQL 14 o superior
 - Git
 
+## Despliegue en VPS con Docker
+
+Consulta la [guía de despliegue con Docker](DEPLOYMENT_DOCKER.md) para levantar Laravel, Nginx y PostgreSQL con Docker Compose detrás de un proxy HTTPS.
+
 ## Guía de instalación
 
 ### 1. Clonar el repositorio

@@ -6,6 +6,7 @@
 /storage/*.key
 /vendor
 .env
+.env.production
 .env.backup
 .env.e2e
 .phpunit.result.cache
