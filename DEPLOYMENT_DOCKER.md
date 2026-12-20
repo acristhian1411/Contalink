@@ -1,8 +1,8 @@
 # Docker deployment on a VPS
 
-This deployment runs Laravel with PHP-FPM, Nginx, and PostgreSQL using Docker Compose. Vite assets are compiled into the image. PostgreSQL and Laravel's storage directory use persistent Docker volumes.
+This deployment runs Laravel with PHP-FPM, Nginx, and PostgreSQL using Docker Compose. Vite assets are compiled into the image. PostgreSQL and Laravel's storage directory use persistent Docker volumes. The Nginx service is not published on a host port; the reverse proxy must reach it over a shared Docker network.
 
-The Nginx port is bound to `127.0.0.1:8080` by default, for an HTTPS reverse proxy already running on the VPS. PostgreSQL is not published to the host.
+PostgreSQL is not published to the host.
 
 The [Makefile](Makefile) provides shortcuts for common operations. Its Docker Compose commands read `.env.production`; create that file before using the targets.
 
@@ -45,7 +45,7 @@ The [Makefile](Makefile) provides shortcuts for common operations. Its Docker Co
    make migrate
    ```
 
-6. Configure the VPS reverse proxy to send traffic to `http://127.0.0.1:8080`. It must preserve the public `Host` header, overwrite client-supplied forwarding headers, and set `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Forwarded-Proto`. The deployment forwards those headers to Laravel and sets `TRUSTED_PROXIES=*`; keep the app port reachable only by the trusted proxy. Configure the proxy to redirect public HTTP traffic to HTTPS.
+6. Configure the HTTPS reverse proxy to route to `contalink-web:80` over the shared Docker network. It must preserve the public `Host` header, overwrite client-supplied forwarding headers, and set `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Forwarded-Proto`. The deployment forwards those headers to Laravel and sets `TRUSTED_PROXIES=*`. Configure the proxy to redirect public HTTP traffic to HTTPS.
 
 The `/up` route is available for health checks. The Nginx container health check uses it.
 
@@ -91,7 +91,7 @@ Use `make artisan CMD='about'` to run another Artisan command, or `make shell` t
 
 ## Configuration notes
 
-- To use a different local port or bind address for the reverse proxy, set `APP_PORT` or `APP_BIND_ADDRESS` in `.env.production`.
+- Do not add a host port mapping for the `web` service when using the shared Traefik network; Traefik routes directly to the container.
 - `DB_SSLMODE=prefer` is appropriate for the private Compose network where PostgreSQL is not configured for TLS. Do not publish the database port; use a separately secured PostgreSQL TLS setup if connecting to a remote database.
 - The default session, cache, and queue stores use the database. This Compose setup does not start a queue worker; add one if background jobs are introduced.
-- If the reverse proxy runs in another container, it cannot normally reach the loopback-bound port. Connect it to a shared Docker network and configure the proxy to reach the `web` service, or carefully change the bind address while restricting access with the VPS firewall.
+- The reverse proxy must run on a shared Docker network to reach the `web` service; this Compose setup intentionally does not expose Nginx on a host port.
