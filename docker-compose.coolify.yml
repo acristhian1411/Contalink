@@ -55,6 +55,18 @@ services:
       proxy:
         aliases:
           - contalink-web
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK_NAME:-coolify}
+      traefik.http.middlewares.contalink-https-redirect.redirectscheme.scheme: https
+      traefik.http.routers.contalink-http.entrypoints: http
+      traefik.http.routers.contalink-http.middlewares: contalink-https-redirect
+      traefik.http.routers.contalink-http.rule: Host(`${APP_DOMAIN:?Set APP_DOMAIN in Coolify}`)
+      traefik.http.routers.contalink-https.entrypoints: https
+      traefik.http.routers.contalink-https.rule: Host(`${APP_DOMAIN:?Set APP_DOMAIN in Coolify}`)
+      traefik.http.routers.contalink-https.tls: "true"
+      traefik.http.routers.contalink-https.tls.certresolver: letsencrypt
+      traefik.http.services.contalink.loadbalancer.server.port: "80"
     volumes:
       - app_storage:/var/www/html/storage:ro
     depends_on:
