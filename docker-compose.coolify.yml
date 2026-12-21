@@ -50,6 +50,11 @@ services:
     restart: unless-stopped
     expose:
       - "80"
+    networks:
+      default: {}
+      proxy:
+        aliases:
+          - contalink-web
     volumes:
       - app_storage:/var/www/html/storage:ro
     depends_on:
@@ -93,3 +98,8 @@ services:
 volumes:
   app_storage:
   postgres_data:
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK_NAME:-coolify}
+    external: ${PROXY_NETWORK_EXTERNAL:-true}
