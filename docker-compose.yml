@@ -23,6 +23,10 @@ services:
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-*}"
     volumes:
       - app_storage:/var/www/html/storage
+    networks:
+      default:
+        aliases:
+          - contalink-app
     healthcheck:
       test:
         [

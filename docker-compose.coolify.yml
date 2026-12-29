@@ -39,6 +39,10 @@ services:
       CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
     volumes:
       - app_storage:/var/www/html/storage
+    networks:
+      default:
+        aliases:
+          - contalink-app
     depends_on:
       db:
         condition: service_healthy
