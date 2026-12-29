@@ -34,3 +34,18 @@
   background-color: #a88420;
   border-color: #a88420;
 }
+
+.contalink-help-popover {
+  border: 1px solid var(--color-base-300);
+  border-radius: 0.75rem;
+  color: var(--color-base-content);
+}
+
+.contalink-help-popover .driver-popover-title {
+  padding-right: 1.5rem;
+  font-size: 1rem;
+}
+
+.contalink-help-popover .driver-popover-footer-btn {
+  border-radius: 0.375rem;
+}

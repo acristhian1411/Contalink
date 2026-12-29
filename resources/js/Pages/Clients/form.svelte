@@ -1,19 +1,26 @@
 <script>
 	import { onMount } from 'svelte';
 	import { useForm } from '@inertiajs/svelte';
+	import { createEventDispatcher } from 'svelte';
+	import axios from 'axios';
 	import {Textfield, Autocomplete, ContactsFields} from '@components/FormComponents';
 
+	const dispatch = createEventDispatcher();
+
 	// Props from Inertia pre-loading
-	export let staticData;
+	export let staticData = null;
 	export const userContext = null;
 	export const formConfig = null;
 	export let mode = 'create';
 	export let edit = mode === 'edit';
 	export let item = null;
 	export let personType = 2; // Default to client type
+	export let from = '';
 
 	// Destructure static data from props
-	const { countries, cities, contactTypes = [] } = staticData;
+	let countries = staticData?.countries ?? [];
+	let cities = staticData?.cities ?? [];
+	let contactTypes = staticData?.contactTypes ?? [];
 
 	// Form state management with Inertia
 	let form = useForm({
@@ -33,6 +40,20 @@
 	// UI state variables
 	let country_selected = item ? { value: item.country_id, label: item.country?.country_name } : null;
 	let city_selected = item ? { value: item.city_id, label: item.city?.city_name } : null;
+
+	onMount(async () => {
+		if (staticData) return;
+		try {
+			const [countriesResponse, citiesResponse] = await Promise.all([
+				axios.get('/countries'),
+				axios.get('/cities'),
+			]);
+			countries = countriesResponse.data.data ?? [];
+			cities = citiesResponse.data.data ?? [];
+		} catch (error) {
+			console.error('No se pudieron cargar los datos del cliente:', error);
+		}
+	});
 	// Helper functions for autocomplete options
 	function Countries(){
 		return countries.map(
@@ -53,11 +74,35 @@
 	}
 
 	// Form submission with Inertia
-	function handleSubmit() {
+	async function handleSubmit() {
 		// Update form data with selected values
 		form.country_id = country_selected?.value || null;
 		form.city_id = city_selected?.value || null;
 		form.person_idnumber = form.person_ruc; // Set ID number same as RUC
+
+		if (from === 'sales' && !edit) {
+			try {
+				const response = await axios.post('/persons/clients', {
+					person_fname: form.person_fname,
+					person_lastname: form.person_lastname,
+					person_corpname: form.person_corpname,
+					person_idnumber: form.person_idnumber,
+					person_ruc: form.person_ruc,
+					person_birtdate: form.person_birtdate,
+					person_address: form.person_address,
+					p_type_id: form.p_type_id,
+					country_id: form.country_id,
+					city_id: form.city_id,
+					contacts: form.contacts,
+				});
+				const person = response.data.data;
+				dispatch('ClientSelected', { person });
+				dispatch('close');
+			} catch (error) {
+				form.setErrors(error.response?.data?.errors ?? {});
+			}
+			return;
+		}
 
 		if (edit) {
 			form.put(`/persons/clients/${item.id}`, {

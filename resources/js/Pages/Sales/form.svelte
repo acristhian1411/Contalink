@@ -8,13 +8,17 @@
     import { Modal } from "@components/utilities";
     import { Alert } from "@components/Alerts/";
     import ClientForm from "@pages/Clients/form.svelte";
+    import { registerHelpGuides } from "@components/Commons/helpGuides.js";
+    import HelpButton from "@components/Commons/HelpButton.svelte";
 
     export let staticData;
     export let userContext;
+    export let userId;
     export let formConfig;
     export let mode = "create";
     export let edit = mode === "edit";
     export let item = null;
+    export let autoStartGuide = true;
 
     const { paymentTypes } = staticData;
     const { userTills } = userContext;
@@ -36,8 +40,9 @@
         proof_payments: type.proofPayments ?? [],
     }));
     let paymentTypesSelected = [];
-    let proofPaymentTypes = [];
+    let proofPaymentTypes = item?.proofPayments || [];
     let paymentSelectorKey = 0;
+    let selectedClientIndex = -1;
     let clientId = item?.person_id || "";
     let clientLabel = getClientLabel(item?.person);
     let clientSearch = clientLabel;
@@ -56,6 +61,7 @@
     let clientSearchSequence = 0;
     let totals = { exenta: 0, five: 0, ten: 0, vat: 0, total: 0 };
     let receivedAmount = 0;
+    let unregisterHelpGuides;
 
     $: totals = calculateTotals(saleDetails);
     $: receivedAmount = proofPaymentTypes.reduce(
@@ -148,7 +154,7 @@
     }
 
     function money(value) {
-        return formatNumber(Math.round(Number(value) || 0));
+        return formatNumber(Math.round(Number(value) || 0)) || "0";
     }
 
     async function searchClients(term) {
@@ -165,8 +171,10 @@
                 params: { q: term.trim(), type: 2, limit: 8 },
                 headers: { "X-Requested-With": "XMLHttpRequest" },
             });
-            if (requestId === clientSearchSequence)
+            if (requestId === clientSearchSequence) {
                 clientResults = response.data.data || [];
+                selectedClientIndex = -1;
+            }
         } catch (error) {
             if (requestId === clientSearchSequence) handleApiError(error);
         } finally {
@@ -176,6 +184,7 @@
 
     function handleClientInput() {
         clientSearchSequence++;
+        selectedClientIndex = -1;
         if (clientSearch !== clientLabel) {
             clientId = "";
             form.person_id = "";
@@ -201,11 +210,45 @@
         clientSearch = label;
         clientResults = [];
         showClientResults = false;
+        selectedClientIndex = -1;
+    }
+
+    function handleClientKeydown(event) {
+        if (event.key === "Escape" && showClientResults) {
+            event.preventDefault();
+            showClientResults = false;
+            selectedClientIndex = -1;
+            return;
+        }
+
+        if (event.key === "ArrowDown" && clientResults.length) {
+            event.preventDefault();
+            showClientResults = true;
+            selectedClientIndex = Math.min(
+                selectedClientIndex + 1,
+                clientResults.length - 1,
+            );
+        } else if (event.key === "ArrowUp" && clientResults.length) {
+            event.preventDefault();
+            showClientResults = true;
+            selectedClientIndex =
+                selectedClientIndex <= 0
+                    ? clientResults.length - 1
+                    : selectedClientIndex - 1;
+        } else if (event.key === "Enter" && showClientResults) {
+            event.preventDefault();
+            const person =
+                clientResults[selectedClientIndex] || clientResults[0];
+            if (person) chooseClient(person);
+        }
     }
 
     function selectClient(event) {
         const selected = event.detail;
-        chooseClient(selected.person, selected.label);
+        chooseClient(
+            selected.person,
+            selected.label || getClientLabel(selected.person),
+        );
     }
 
     function handleProductSelect(event) {
@@ -219,22 +262,22 @@
 
     function filterProofPaymentTypes() {
         const existing = new Map(
-            proofPaymentTypes.map((payment) => [payment.value, payment]),
+            proofPaymentTypes.map((payment) => [String(payment.value), payment]),
         );
         proofPaymentTypes = paymentTypes
             .filter((type) =>
                 paymentTypesSelected.some(
-                    (selected) => selected.value === type.id,
+                    (selected) => String(selected.value) === String(type.id),
                 ),
             )
             .flatMap((type) =>
                 (type.proofPayments ?? []).map((proof) => ({
-                    ...existing.get(proof.id),
+                    ...existing.get(String(proof.id)),
                     label: proof.proof_payment_desc,
                     paymentTypeDesc: type.paymentTypeDesc,
                     value: proof.id,
-                    amount: existing.get(proof.id)?.amount ?? 0,
-                    td_pr_desc: existing.get(proof.id)?.td_pr_desc ?? "",
+                    amount: existing.get(String(proof.id))?.amount ?? 0,
+                    td_pr_desc: existing.get(String(proof.id))?.td_pr_desc ?? "",
                 })),
             );
     }
@@ -297,12 +340,32 @@
         );
     }
 
-    function handleValidationErrors(errors) {
-        const firstError = Object.values(errors)[0];
-        openAlerts(
-            Array.isArray(firstError) ? firstError[0] : "Error de validación",
-            "error",
+    function getFieldError(field) {
+        const error = form.errors?.[field];
+        return Array.isArray(error) ? error[0] : error;
+    }
+
+    function isInlineValidationError(field) {
+        return (
+            ["person_id", "sale_date", "sale_number", "till_id", "sale_details", "proofPayments"].includes(field) ||
+            /^sale_details\.\d+\.(product_id|sd_qty|sd_amount)$/.test(field) ||
+            /^proofPayments\.\d+\.(value|amount)$/.test(field)
         );
+    }
+
+    function handleValidationErrors(errors) {
+        const globalError = Object.entries(errors).find(
+            ([field]) => !isInlineValidationError(field),
+        );
+        if (globalError) {
+            const [, error] = globalError;
+            openAlerts(
+                Array.isArray(error) ? error[0] : error || "Error de validación",
+                "error",
+            );
+        } else if (!Object.keys(errors).length) {
+            openAlerts("Error de validación", "error");
+        }
     }
 
     function resetForm() {
@@ -396,10 +459,98 @@
     onMount(() => {
         window.addEventListener("keydown", handleKeydown);
         document.addEventListener("click", closeDropdowns);
+        unregisterHelpGuides = registerHelpGuides([
+            {
+                id: "sales-create",
+                title: "Registrar una venta",
+                version: 1,
+                autoStart: autoStartGuide,
+                steps: [
+                    {
+                        element: '[data-testid="sales-guide-heading"]',
+                        popover: {
+                            title: "Registrar una venta",
+                            description:
+                                "Sigue estos pasos para completar la venta. Puedes avanzar o cerrar la guía cuando quieras.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-client"]',
+                        popover: {
+                            title: "Selecciona el cliente",
+                            description:
+                                "Busca y elige un cliente. También puedes buscarlo en la ventana de selección o crear uno nuevo.",
+                        },
+                    },
+                    {
+                        element: "#sale-date",
+                        popover: {
+                            title: "Indica la fecha",
+                            description:
+                                "Confirma la fecha de la venta. La caja se selecciona en el siguiente paso.",
+                        },
+                    },
+                    {
+                        element: "#sale-till",
+                        popover: {
+                            title: "Selecciona la caja",
+                            description:
+                                "Elige la caja abierta que recibirá los pagos de esta venta.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-products"]',
+                        popover: {
+                            title: "Agrega productos",
+                            description:
+                                "Busca por nombre o código y elige un resultado para incorporarlo a la venta.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-details"]',
+                        popover: {
+                            title: "Revisa el detalle",
+                            description:
+                                "Ajusta cantidades y precios cuando corresponda, revisa el IVA mostrado y quita las líneas que no necesites.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-totals"]',
+                        popover: {
+                            title: "Verifica los totales",
+                            description:
+                                "Revisa los subtotales, la liquidación de IVA y el total calculado.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-payments"]',
+                        popover: {
+                            title: "Registra el pago",
+                            description:
+                                "Selecciona uno o varios tipos de pago. Completa los importes y referencias que aparezcan.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-save"]',
+                        popover: {
+                            title: "Guarda la venta",
+                            description:
+                                "Cuando completes los campos requeridos, confirma el total a cobrar y guarda la venta.",
+                        },
+                    },
+                ],
+            },
+        ]);
         if (edit && item?.proofPayments) {
             paymentTypesSelected = item.proofPayments.map((payment) => ({
                 value: payment.payment_type_id,
-                label: payment.payment_type?.paymentTypeDesc || "",
+                label:
+                    payment.payment_type?.paymentTypeDesc ||
+                    paymentTypes.find(
+                        (type) =>
+                            String(type.id) === String(payment.payment_type_id),
+                    )?.paymentTypeDesc ||
+                    "",
             }));
             filterProofPaymentTypes();
         }
@@ -407,6 +558,7 @@
     });
 
     onDestroy(() => {
+        unregisterHelpGuides?.();
         window.removeEventListener("keydown", handleKeydown);
         document.removeEventListener("click", closeDropdowns);
         clearTimeout(clientSearchTimer);
@@ -442,7 +594,10 @@
 {/if}
 
 <form bind:this={formElement} on:submit|preventDefault={handleSubmit}>
-    <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <header
+        class="mb-5 flex flex-wrap items-center justify-between gap-3"
+        data-testid="sales-guide-heading"
+    >
         <div>
             <p class="text-sm opacity-60">
                 Administración › Ventas › {edit ? "Editar" : "Nueva"}
@@ -451,9 +606,14 @@
                 {edit ? "Actualizar venta" : "Nueva venta"}
             </h1>
         </div>
-        <button class="btn btn-ghost" type="button" on:click={cancelSale}>
-            Cancelar venta
-        </button>
+        <div class="flex items-center gap-2">
+            {#if !autoStartGuide && userId}
+                <HelpButton {userId} testId="help-button-modal" />
+            {/if}
+            <button class="btn btn-ghost" type="button" on:click={cancelSale}>
+                Cancelar venta
+            </button>
+        </div>
     </header>
 
     <section
@@ -461,7 +621,11 @@
         aria-label="Datos de la venta"
     >
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="relative sm:col-span-2" data-client-combo>
+            <div
+                class="relative sm:col-span-2"
+                data-client-combo
+                data-testid="sales-guide-client"
+            >
                 <label class="mb-1 block text-sm font-medium" for="sale-client">
                     Cliente <span class="text-error">*</span>
                 </label>
@@ -483,6 +647,13 @@
                         aria-autocomplete="list"
                         aria-expanded={showClientResults}
                         aria-controls="sale-client-results"
+                        aria-activedescendant={
+                            showClientResults &&
+                            selectedClientIndex >= 0 &&
+                            clientResults.length
+                            ? `sale-client-option-${clientResults[selectedClientIndex].id}`
+                            : undefined}
+                        on:keydown={handleClientKeydown}
                         required
                     />
                     <button
@@ -519,12 +690,15 @@
                                     Buscando clientes…
                                 </p>
                             {:else if clientResults.length}
-                                {#each clientResults as person (person.id)}
+                                {#each clientResults as person, index (person.id)}
                                     <button
+                                        id={`sale-client-option-${person.id}`}
                                         class="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-base-200"
+                                        class:bg-base-200={selectedClientIndex === index}
                                         type="button"
                                         role="option"
-                                        aria-selected="false"
+                                        aria-selected={selectedClientIndex === index}
+                                        on:mouseenter={() => (selectedClientIndex = index)}
                                         on:click={() => chooseClient(person)}
                                     >
                                         <span>{getClientLabel(person)}</span>
@@ -570,7 +744,7 @@
                     </p>{/if}
             </div>
 
-            <div>
+            <div data-testid="sales-guide-date">
                 <label class="mb-1 block text-sm font-medium" for="sale-date">
                     Fecha <span class="text-error">*</span>
                 </label>
@@ -586,7 +760,7 @@
                     </p>{/if}
             </div>
 
-            <div>
+            <div data-testid="sales-guide-till">
                 <label class="mb-1 block text-sm font-medium" for="sale-till">
                     Caja <span class="text-error">*</span>
                 </label>
@@ -615,18 +789,21 @@
 
     <section class="mt-6" aria-label="Productos">
         <h2 class="mb-2 text-lg font-semibold">Productos</h2>
-        <ProductCombobox
-            bind:this={productCombobox}
-            bind:search={productSearch}
-            inputId="sale-product"
-            on:select={handleProductSelect}
-        />
+        <div data-testid="sales-guide-products">
+            <ProductCombobox
+                bind:this={productCombobox}
+                bind:search={productSearch}
+                inputId="sale-product"
+                on:select={handleProductSelect}
+            />
+        </div>
 
         {#if form.errors?.sale_details}<p class="mt-2 text-sm text-error">
                 {form.errors.sale_details}
             </p>{/if}
         <div
             class="mt-3 overflow-x-auto rounded-xl border border-base-300 bg-base-100"
+            data-testid="sales-guide-details"
         >
             <table class="table min-w-170">
                 <thead>
@@ -642,15 +819,17 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {#each saleDetails as detail (detail.id)}
+                    {#each saleDetails as detail, index (detail.id)}
                         <tr>
                             <td>
                                 <input
                                     class="input input-bordered input-sm w-24 text-center"
+                                    class:input-error={getFieldError(`sale_details.${index}.sd_qty`)}
                                     type="number"
                                     min={detail.allows_decimals ? "0.1" : "1"}
                                     step={detail.allows_decimals ? "0.1" : "1"}
                                     aria-label={`Cantidad de ${detail.product_name}`}
+                                    aria-invalid={!!getFieldError(`sale_details.${index}.sd_qty`)}
                                     value={detail.quantity}
                                     on:input={(event) =>
                                         updateDetail(
@@ -659,11 +838,21 @@
                                             event.currentTarget.value,
                                         )}
                                 />
+                                {#if getFieldError(`sale_details.${index}.sd_qty`)}
+                                    <p class="mt-1 text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.sd_qty`)}
+                                    </p>
+                                {/if}
                             </td>
                             <td>
                                 <span class="block font-medium">
                                     {detail.product_name}
                                 </span>
+                                {#if getFieldError(`sale_details.${index}.product_id`)}
+                                    <span class="mt-1 block text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.product_id`)}
+                                    </span>
+                                {/if}
                                 {#if detail.unit_name}<span
                                         class="text-xs opacity-60"
                                     >
@@ -680,10 +869,12 @@
                             <td class="text-right">
                                 <input
                                     class="input input-bordered input-sm w-32 text-right"
+                                    class:input-error={getFieldError(`sale_details.${index}.sd_amount`)}
                                     type="number"
                                     min="0"
                                     step="1"
                                     aria-label={`Precio unitario de ${detail.product_name}`}
+                                    aria-invalid={!!getFieldError(`sale_details.${index}.sd_amount`)}
                                     value={detail.product_selling_price}
                                     on:input={(event) =>
                                         updateDetail(
@@ -692,6 +883,11 @@
                                             event.currentTarget.value,
                                         )}
                                 />
+                                {#if getFieldError(`sale_details.${index}.sd_amount`)}
+                                    <p class="mt-1 text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.sd_amount`)}
+                                    </p>
+                                {/if}
                             </td>
                             <td class="text-right font-semibold">
                                 {money(
@@ -731,6 +927,7 @@
         <div
             class="card mt-4 ml-auto max-w-md border border-base-300 bg-base-100 shadow-sm"
             aria-live="polite"
+            data-testid="sales-guide-totals"
         >
             <div class="card-body gap-1 p-4">
                 <div class="flex justify-between text-sm opacity-70">
@@ -762,7 +959,10 @@
         class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-base-300 bg-base-100/95 p-4 shadow-lg backdrop-blur sm:-mx-6 sm:px-6"
     >
         <div class="flex flex-col gap-3 xl:flex-row xl:items-end">
-            <fieldset class="w-full xl:max-w-xs">
+            <fieldset
+                class="w-full xl:max-w-xs"
+                data-testid="sales-guide-payments"
+            >
                 <legend class="mb-1 text-sm font-medium">
                     Tipo de pago <span class="text-error">*</span>
                 </legend>
@@ -770,6 +970,7 @@
                     <SelectMultiple
                         name="paymentTypes"
                         options={paymentTypesProcessed}
+                        bind:selected={paymentTypesSelected}
                         placeholder="Seleccione los tipos de pago"
                         on:change={handleChangePaymentType}
                     />
@@ -785,8 +986,13 @@
                 <div
                     class="flex max-h-32 flex-1 flex-wrap gap-3 overflow-y-auto"
                 >
-                    {#each proofPaymentTypes as payment (payment.value)}
+                    {#each proofPaymentTypes as payment, index (payment.value)}
                         <div class="min-w-36 flex-1">
+                            {#if getFieldError(`proofPayments.${index}.value`)}
+                                <p class="mb-1 text-xs text-error">
+                                    {getFieldError(`proofPayments.${index}.value`)}
+                                </p>
+                            {/if}
                             <label
                                 class="mb-1 block text-xs opacity-70"
                                 for={`payment-${payment.value}`}
@@ -796,9 +1002,11 @@
                             <input
                                 id={`payment-${payment.value}`}
                                 class="input input-bordered input-sm w-full"
+                                class:input-error={getFieldError(`proofPayments.${index}.amount`)}
                                 type="number"
                                 min="0"
                                 step="0.01"
+                                aria-invalid={!!getFieldError(`proofPayments.${index}.amount`)}
                                 value={payment.amount}
                                 on:input={(event) =>
                                     updatePayment(
@@ -807,6 +1015,11 @@
                                         event.currentTarget.value,
                                     )}
                             />
+                            {#if getFieldError(`proofPayments.${index}.amount`)}
+                                <p class="mt-1 text-xs text-error">
+                                    {getFieldError(`proofPayments.${index}.amount`)}
+                                </p>
+                            {/if}
                             {#if payment.paymentTypeDesc !== "Efectivo"}
                                 <input
                                     class="input input-bordered input-sm mt-1 w-full"
@@ -849,7 +1062,10 @@
                             </span>{/if}
                     </div>
                 {/if}
-                <div class="whitespace-nowrap text-right">
+                <div
+                    class="whitespace-nowrap text-right"
+                    data-testid="sales-guide-save"
+                >
                     <small class="block text-xs opacity-60">
                         Total a cobrar (Gs.)
                     </small>
@@ -860,6 +1076,7 @@
                 <button
                     class="btn btn-primary min-w-36"
                     type="submit"
+                    data-testid="sales-save-button"
                     disabled={!canSave}
                 >
                     {form.processing ? "Guardando…" : "Guardar venta"}

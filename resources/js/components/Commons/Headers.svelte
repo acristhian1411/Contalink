@@ -4,9 +4,11 @@
 	import { onMount } from 'svelte';
 	import { sidebarOpen } from './sidebar.js';
 	import { Link } from '@inertiajs/svelte';
+	import HelpButton from './HelpButton.svelte';
 	const company_name = import.meta.env.VITE_COMPANY_NAME;
 
 	export let user;
+	export let userId;
 	let token;
 	let config;
 	let person
@@ -78,6 +80,9 @@
 			</div>
 			<div class="flex items-center">
 				<div class="ml-3 flex items-center">
+					{#if userId}
+						<HelpButton {userId} />
+					{/if}
 					<div>
 						<button
 							type="button"
