@@ -205,7 +205,10 @@
 
     function selectClient(event) {
         const selected = event.detail;
-        chooseClient(selected.person, selected.label);
+        chooseClient(
+            selected.person,
+            selected.label || getClientLabel(selected.person),
+        );
     }
 
     function handleProductSelect(event) {
