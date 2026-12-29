@@ -51,9 +51,9 @@ The `/up` route is available for health checks. The Nginx container health check
 
 ## Coolify with an external Traefik proxy
 
-The dynamic Traefik configuration for this project is in [docker/traefik/contalink.yml](docker/traefik/contalink.yml). It routes `contalink.daemon-lab.duckdns.org` to the Nginx service over HTTP inside Docker; replace the hostname if you use a different domain. Load this file through Traefik's file provider. The proxy alias is stack-specific (`contalink-jipapdvyflrija7jqfcdhr02-web`) to avoid collisions with stale or unrelated containers; keep the alias in this file and the Coolify Compose file in sync.
+The Coolify Compose file configures Traefik labels on the Nginx `web` service and explicitly routes to port `80`. Do not attach this domain to the PHP-FPM `app` service: it only exposes FastCGI on port `9000`, not HTTP. The web routers use priority `1000` so they take precedence over a stale or automatically generated router for `app`.
 
-Traefik and the `web` service must share a Docker network. In Coolify, set `PROXY_NETWORK_NAME` to the proxy network's name (commonly `coolify`) and `PROXY_NETWORK_EXTERNAL=true`. The Coolify Compose file assigns Nginx the stack-specific proxy network alias used by the dynamic Traefik configuration. Keep `APP_KEY` set to the same persistent Laravel key across redeploys, and keep `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, and `CORS_ALLOWED_ORIGINS` set to the public domain, with `FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
+Traefik and the `web` service must share a Docker network. In Coolify, set `PROXY_NETWORK_NAME` to the proxy network's name (commonly `coolify`) and `PROXY_NETWORK_EXTERNAL=true`. The web service also has a stack-specific alias to prevent DNS collisions. Keep `APP_KEY` set to the same persistent Laravel key across redeploys, and keep `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, and `CORS_ALLOWED_ORIGINS` set to the public domain, with `FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
 
 ## Existing PostgreSQL volume or authentication errors
 

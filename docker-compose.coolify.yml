@@ -71,6 +71,20 @@ services:
       proxy:
         aliases:
           - contalink-jipapdvyflrija7jqfcdhr02-web
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: ${PROXY_NETWORK_NAME:-coolify}
+      traefik.http.middlewares.contalink-web-https-redirect.redirectscheme.scheme: https
+      traefik.http.routers.contalink-web-http.entrypoints: http
+      traefik.http.routers.contalink-web-http.middlewares: contalink-web-https-redirect
+      traefik.http.routers.contalink-web-http.priority: "1000"
+      traefik.http.routers.contalink-web-http.rule: Host(`contalink.daemon-lab.duckdns.org`)
+      traefik.http.routers.contalink-web-https.entrypoints: https
+      traefik.http.routers.contalink-web-https.priority: "1000"
+      traefik.http.routers.contalink-web-https.rule: Host(`contalink.daemon-lab.duckdns.org`)
+      traefik.http.routers.contalink-web-https.tls: "true"
+      traefik.http.routers.contalink-web-https.tls.certresolver: letsencrypt
+      traefik.http.services.contalink-web.loadbalancer.server.port: "80"
     volumes:
       - app_storage:/var/www/html/storage:ro
     depends_on:
