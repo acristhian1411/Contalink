@@ -23,5 +23,5 @@ http:
     contalink:
       loadBalancer:
         servers:
-          - url: http://contalink-web:80
+          - url: http://contalink-jipapdvyflrija7jqfcdhr02-web:80
         passHostHeader: true

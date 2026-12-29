@@ -45,15 +45,15 @@ The [Makefile](Makefile) provides shortcuts for common operations. Its Docker Co
    make migrate
    ```
 
-6. Configure the HTTPS reverse proxy to route to `contalink-web:80` over the shared Docker network. It must preserve the public `Host` header, overwrite client-supplied forwarding headers, and set `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Forwarded-Proto`. The deployment forwards those headers to Laravel and sets `TRUSTED_PROXIES=*`. Configure the proxy to redirect public HTTP traffic to HTTPS.
+6. Configure the HTTPS reverse proxy to route to `contalink-jipapdvyflrija7jqfcdhr02-web:80` over the shared Docker network. It must preserve the public `Host` header, overwrite client-supplied forwarding headers, and set `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Port`, and `X-Forwarded-Proto`. The deployment forwards those headers to Laravel and sets `TRUSTED_PROXIES=*`. Configure the proxy to redirect public HTTP traffic to HTTPS.
 
 The `/up` route is available for health checks. The Nginx container health check uses it.
 
 ## Coolify with an external Traefik proxy
 
-The dynamic Traefik configuration for this project is in [docker/traefik/contalink.yml](docker/traefik/contalink.yml). It routes `contalink.daemon-lab.duckdns.org` to the Nginx service over HTTP inside Docker; replace the hostname if you use a different domain. Load this file through Traefik's file provider.
+The dynamic Traefik configuration for this project is in [docker/traefik/contalink.yml](docker/traefik/contalink.yml). It routes `contalink.daemon-lab.duckdns.org` to the Nginx service over HTTP inside Docker; replace the hostname if you use a different domain. Load this file through Traefik's file provider. The proxy alias is stack-specific (`contalink-jipapdvyflrija7jqfcdhr02-web`) to avoid collisions with stale or unrelated containers; keep the alias in this file and the Coolify Compose file in sync.
 
-Traefik and the `web` service must share a Docker network. In Coolify, set `PROXY_NETWORK_NAME` to the proxy network's name (commonly `coolify`) and `PROXY_NETWORK_EXTERNAL=true`. The Compose file gives Nginx the stable network alias `contalink-web`, which the Traefik service uses. Keep `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, and `CORS_ALLOWED_ORIGINS` set to the public domain, and keep `FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
+Traefik and the `web` service must share a Docker network. In Coolify, set `PROXY_NETWORK_NAME` to the proxy network's name (commonly `coolify`) and `PROXY_NETWORK_EXTERNAL=true`. The Coolify Compose file assigns Nginx the stack-specific proxy network alias used by the dynamic Traefik configuration. Keep `APP_KEY` set to the same persistent Laravel key across redeploys, and keep `APP_URL`, `SANCTUM_STATEFUL_DOMAINS`, and `CORS_ALLOWED_ORIGINS` set to the public domain, with `FORCE_HTTPS=true` and `SESSION_SECURE_COOKIE=true`.
 
 ## Existing PostgreSQL volume or authentication errors
 

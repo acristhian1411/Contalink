@@ -39,13 +39,21 @@ services:
       CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN}
     volumes:
       - app_storage:/var/www/html/storage
-    networks:
-      default:
-        aliases:
-          - contalink-app
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "php",
+          "-r",
+          "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
 
   web:
     build:
@@ -58,24 +66,12 @@ services:
       default: {}
       proxy:
         aliases:
-          - contalink-web
-    labels:
-      traefik.enable: "true"
-      traefik.docker.network: coolify
-      traefik.http.middlewares.contalink-https-redirect.redirectscheme.scheme: https
-      traefik.http.routers.contalink-http.entrypoints: http
-      traefik.http.routers.contalink-http.middlewares: contalink-https-redirect
-      traefik.http.routers.contalink-http.rule: Host(`contalink.daemon-lab.duckdns.org`)
-      traefik.http.routers.contalink-https.entrypoints: https
-      traefik.http.routers.contalink-https.rule: Host(`contalink.daemon-lab.duckdns.org`)
-      traefik.http.routers.contalink-https.tls: "true"
-      traefik.http.routers.contalink-https.tls.certresolver: letsencrypt
-      traefik.http.services.contalink.loadbalancer.server.port: "80"
+          - contalink-jipapdvyflrija7jqfcdhr02-web
     volumes:
       - app_storage:/var/www/html/storage:ro
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test:
         [

@@ -9,7 +9,6 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: "false"
-      APP_KEY: ${APP_KEY:-}
       APP_URL: ${APP_URL:?Set APP_URL in .env.production}
       LOG_CHANNEL: stderr
       DB_CONNECTION: pgsql
@@ -24,6 +23,18 @@ services:
       TRUSTED_PROXIES: "${TRUSTED_PROXIES:-*}"
     volumes:
       - app_storage:/var/www/html/storage
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "php",
+          "-r",
+          "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 20s
     depends_on:
       db:
         condition: service_healthy
@@ -37,12 +48,12 @@ services:
       default: {}
       proxy:
         aliases:
-          - contalink-web
+          - contalink-jipapdvyflrija7jqfcdhr02-web
     volumes:
       - app_storage:/var/www/html/storage:ro
     depends_on:
       app:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test:
         [
