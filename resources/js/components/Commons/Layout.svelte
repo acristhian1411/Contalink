@@ -16,7 +16,7 @@
     <title>Inicio</title>
 </svelte:head>
 {#if user}
-    <Headers user={user}/>
+    <Headers user={user} userId={user?.id}/>
 	<Sidebar user={user}/>
 	<div class={`p-4 transition-all ${isOpen ? 'sm:ml-64' : 'ml-0'}`}>
 		<div class="mt-14 rounded-lg border-0 p-4 dark:border-gray-700">
@@ -24,7 +24,7 @@
 		</div>
 	</div>
 {:else}
-	<Headers user={user}/>
+	<Headers user={user} userId={user?.id}/>
 	<div class={`p-4 transition-all ${isOpen ? 'sm:ml-64' : 'ml-0'}`}>
 		<div class="mt-14 rounded-lg border-0 p-4 dark:border-gray-700">
 			<Login />

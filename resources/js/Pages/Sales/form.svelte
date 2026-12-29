@@ -8,13 +8,17 @@
     import { Modal } from "@components/utilities";
     import { Alert } from "@components/Alerts/";
     import ClientForm from "@pages/Clients/form.svelte";
+    import { registerHelpGuides } from "@components/Commons/helpGuides.js";
+    import HelpButton from "@components/Commons/HelpButton.svelte";
 
     export let staticData;
     export let userContext;
+    export let userId;
     export let formConfig;
     export let mode = "create";
     export let edit = mode === "edit";
     export let item = null;
+    export let autoStartGuide = true;
 
     const { paymentTypes } = staticData;
     const { userTills } = userContext;
@@ -57,6 +61,7 @@
     let clientSearchSequence = 0;
     let totals = { exenta: 0, five: 0, ten: 0, vat: 0, total: 0 };
     let receivedAmount = 0;
+    let unregisterHelpGuides;
 
     $: totals = calculateTotals(saleDetails);
     $: receivedAmount = proofPaymentTypes.reduce(
@@ -454,6 +459,88 @@
     onMount(() => {
         window.addEventListener("keydown", handleKeydown);
         document.addEventListener("click", closeDropdowns);
+        unregisterHelpGuides = registerHelpGuides([
+            {
+                id: "sales-create",
+                title: "Registrar una venta",
+                version: 1,
+                autoStart: autoStartGuide,
+                steps: [
+                    {
+                        element: '[data-testid="sales-guide-heading"]',
+                        popover: {
+                            title: "Registrar una venta",
+                            description:
+                                "Sigue estos pasos para completar la venta. Puedes avanzar o cerrar la guía cuando quieras.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-client"]',
+                        popover: {
+                            title: "Selecciona el cliente",
+                            description:
+                                "Busca y elige un cliente. También puedes buscarlo en la ventana de selección o crear uno nuevo.",
+                        },
+                    },
+                    {
+                        element: "#sale-date",
+                        popover: {
+                            title: "Indica la fecha",
+                            description:
+                                "Confirma la fecha de la venta. La caja se selecciona en el siguiente paso.",
+                        },
+                    },
+                    {
+                        element: "#sale-till",
+                        popover: {
+                            title: "Selecciona la caja",
+                            description:
+                                "Elige la caja abierta que recibirá los pagos de esta venta.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-products"]',
+                        popover: {
+                            title: "Agrega productos",
+                            description:
+                                "Busca por nombre o código y elige un resultado para incorporarlo a la venta.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-details"]',
+                        popover: {
+                            title: "Revisa el detalle",
+                            description:
+                                "Ajusta cantidades y precios cuando corresponda, revisa el IVA mostrado y quita las líneas que no necesites.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-totals"]',
+                        popover: {
+                            title: "Verifica los totales",
+                            description:
+                                "Revisa los subtotales, la liquidación de IVA y el total calculado.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-payments"]',
+                        popover: {
+                            title: "Registra el pago",
+                            description:
+                                "Selecciona uno o varios tipos de pago. Completa los importes y referencias que aparezcan.",
+                        },
+                    },
+                    {
+                        element: '[data-testid="sales-guide-save"]',
+                        popover: {
+                            title: "Guarda la venta",
+                            description:
+                                "Cuando completes los campos requeridos, confirma el total a cobrar y guarda la venta.",
+                        },
+                    },
+                ],
+            },
+        ]);
         if (edit && item?.proofPayments) {
             paymentTypesSelected = item.proofPayments.map((payment) => ({
                 value: payment.payment_type_id,
@@ -471,6 +558,7 @@
     });
 
     onDestroy(() => {
+        unregisterHelpGuides?.();
         window.removeEventListener("keydown", handleKeydown);
         document.removeEventListener("click", closeDropdowns);
         clearTimeout(clientSearchTimer);
@@ -506,7 +594,10 @@
 {/if}
 
 <form bind:this={formElement} on:submit|preventDefault={handleSubmit}>
-    <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <header
+        class="mb-5 flex flex-wrap items-center justify-between gap-3"
+        data-testid="sales-guide-heading"
+    >
         <div>
             <p class="text-sm opacity-60">
                 Administración › Ventas › {edit ? "Editar" : "Nueva"}
@@ -515,9 +606,14 @@
                 {edit ? "Actualizar venta" : "Nueva venta"}
             </h1>
         </div>
-        <button class="btn btn-ghost" type="button" on:click={cancelSale}>
-            Cancelar venta
-        </button>
+        <div class="flex items-center gap-2">
+            {#if !autoStartGuide && userId}
+                <HelpButton {userId} testId="help-button-modal" />
+            {/if}
+            <button class="btn btn-ghost" type="button" on:click={cancelSale}>
+                Cancelar venta
+            </button>
+        </div>
     </header>
 
     <section
@@ -525,7 +621,11 @@
         aria-label="Datos de la venta"
     >
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="relative sm:col-span-2" data-client-combo>
+            <div
+                class="relative sm:col-span-2"
+                data-client-combo
+                data-testid="sales-guide-client"
+            >
                 <label class="mb-1 block text-sm font-medium" for="sale-client">
                     Cliente <span class="text-error">*</span>
                 </label>
@@ -644,7 +744,7 @@
                     </p>{/if}
             </div>
 
-            <div>
+            <div data-testid="sales-guide-date">
                 <label class="mb-1 block text-sm font-medium" for="sale-date">
                     Fecha <span class="text-error">*</span>
                 </label>
@@ -660,7 +760,7 @@
                     </p>{/if}
             </div>
 
-            <div>
+            <div data-testid="sales-guide-till">
                 <label class="mb-1 block text-sm font-medium" for="sale-till">
                     Caja <span class="text-error">*</span>
                 </label>
@@ -689,18 +789,21 @@
 
     <section class="mt-6" aria-label="Productos">
         <h2 class="mb-2 text-lg font-semibold">Productos</h2>
-        <ProductCombobox
-            bind:this={productCombobox}
-            bind:search={productSearch}
-            inputId="sale-product"
-            on:select={handleProductSelect}
-        />
+        <div data-testid="sales-guide-products">
+            <ProductCombobox
+                bind:this={productCombobox}
+                bind:search={productSearch}
+                inputId="sale-product"
+                on:select={handleProductSelect}
+            />
+        </div>
 
         {#if form.errors?.sale_details}<p class="mt-2 text-sm text-error">
                 {form.errors.sale_details}
             </p>{/if}
         <div
             class="mt-3 overflow-x-auto rounded-xl border border-base-300 bg-base-100"
+            data-testid="sales-guide-details"
         >
             <table class="table min-w-170">
                 <thead>
@@ -824,6 +927,7 @@
         <div
             class="card mt-4 ml-auto max-w-md border border-base-300 bg-base-100 shadow-sm"
             aria-live="polite"
+            data-testid="sales-guide-totals"
         >
             <div class="card-body gap-1 p-4">
                 <div class="flex justify-between text-sm opacity-70">
@@ -855,7 +959,10 @@
         class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-base-300 bg-base-100/95 p-4 shadow-lg backdrop-blur sm:-mx-6 sm:px-6"
     >
         <div class="flex flex-col gap-3 xl:flex-row xl:items-end">
-            <fieldset class="w-full xl:max-w-xs">
+            <fieldset
+                class="w-full xl:max-w-xs"
+                data-testid="sales-guide-payments"
+            >
                 <legend class="mb-1 text-sm font-medium">
                     Tipo de pago <span class="text-error">*</span>
                 </legend>
@@ -955,7 +1062,10 @@
                             </span>{/if}
                     </div>
                 {/if}
-                <div class="whitespace-nowrap text-right">
+                <div
+                    class="whitespace-nowrap text-right"
+                    data-testid="sales-guide-save"
+                >
                     <small class="block text-xs opacity-60">
                         Total a cobrar (Gs.)
                     </small>
@@ -966,6 +1076,7 @@
                 <button
                     class="btn btn-primary min-w-36"
                     type="submit"
+                    data-testid="sales-save-button"
                     disabled={!canSave}
                 >
                     {form.processing ? "Guardando…" : "Guardar venta"}

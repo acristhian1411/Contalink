@@ -1,6 +1,14 @@
 import { test, expect } from '@playwright/test';
 import { login } from './fixtures/auth.js';
 
+async function openSalesForm(page) {
+    await page.goto('/sales/create');
+    const tour = page.locator('.driver-popover');
+    await expect(tour).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(tour).toBeHidden();
+}
+
 test.describe('Ventas - buscador de productos', () => {
     test.beforeEach(async ({ page }) => {
         await login(page);
@@ -10,7 +18,7 @@ test.describe('Ventas - buscador de productos', () => {
     const resultados = (page) => page.getByRole('listbox').getByRole('option');
 
     test('el buscador filtra y agrega el producto a la venta', async ({ page }) => {
-        await page.goto('/sales/create');
+        await openSalesForm(page);
 
         const buscador = page.locator('#sale-product');
         await expect(buscador).toBeVisible();
@@ -29,7 +37,7 @@ test.describe('Ventas - buscador de productos', () => {
     });
 
     test('buscar por un codigo de barras parcial encuentra el producto', async ({ page }) => {
-        await page.goto('/sales/create');
+        await openSalesForm(page);
 
         const buscador = page.locator('#sale-product');
         await buscador.fill('700533');
@@ -40,7 +48,7 @@ test.describe('Ventas - buscador de productos', () => {
     });
 
     test('un termino sin resultados avisa que no hay coincidencias', async ({ page }) => {
-        await page.goto('/sales/create');
+        await openSalesForm(page);
 
         await page.locator('#sale-product').fill('zzz-producto-inexistente-zzz');
 
@@ -48,7 +56,7 @@ test.describe('Ventas - buscador de productos', () => {
     });
 
     test('la tecla F2 enfoca el buscador de productos', async ({ page }) => {
-        await page.goto('/sales/create');
+        await openSalesForm(page);
 
         // Se desenfoca el input para comprobar que F2 lo vuelve a enfocar.
         await page.locator('#sale-client').focus();
@@ -72,7 +80,7 @@ test.describe('Ventas - buscador de productos', () => {
                 }),
             });
         });
-        await page.goto('/sales/create');
+        await openSalesForm(page);
 
         const client = page.locator('#sale-client');
         await client.fill('cliente');
@@ -100,7 +108,7 @@ test.describe('Ventas - buscador de productos', () => {
         await page.route('**/cities*', (route) =>
             route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
         );
-        await page.goto('/sales/create');
+        await openSalesForm(page);
         await page.getByRole('button', { name: 'Crear cliente' }).click();
 
         const dialog = page.getByTestId('dialog-modal');
@@ -111,7 +119,7 @@ test.describe('Ventas - buscador de productos', () => {
     });
 
     test('seleccionar tipo de pago muestra sus datos y actualiza el selector', async ({ page }) => {
-        await page.goto('/sales/create');
+        await openSalesForm(page);
         await expect(page.locator('footer strong.tabular-nums')).toHaveText('0');
 
         const paymentSelector = page.locator('[name="paymentTypes"]');

@@ -21,6 +21,7 @@
     },
     "dependencies": {
         "@inertiajs/svelte": "^3.9.1",
+        "driver.js": "1.14.0",
         "jsbarcode": "^3.12.3",
         "svelte": "^5.57.2"
     }
