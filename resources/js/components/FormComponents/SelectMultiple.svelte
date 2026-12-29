@@ -4,29 +4,29 @@
     export let options = []; // Lista de opciones
     export let placeholder = "Seleccionar...";
     export let name = "";
-    // export let selected; // Valores seleccionados
+    export let selected = [];
 
     let open = false;
     let container;
-    let internalSelected = [];
 
     const dispatch = createEventDispatcher();
 
     function updateSelected() {
-        console.log("Selected updated:", internalSelected);
-        dispatch("change", internalSelected);
+        dispatch("change", selected);
     }
 
     function toggleOption(option) {
-        const exists = internalSelected.find((o) => o.value === option.value);
+        const exists = selected.some(
+            (o) => String(o.value) === String(option.value),
+        );
         if (exists) {
-            internalSelected = internalSelected.filter(
-                (o) => o.value !== option.value,
+            selected = selected.filter(
+                (o) => String(o.value) !== String(option.value),
             );
         } else {
-            internalSelected = [...internalSelected, option];
+            selected = [...selected, option];
         }
-        updateSelected(internalSelected);
+        updateSelected();
     }
     function toggleDropdown() {
         open = !open;
@@ -39,13 +39,9 @@
     }
 
     const isSelected = (option) =>
-        internalSelected.some((o) => o.value === option.value);
+        selected.some((o) => String(o.value) === String(option.value));
 
     onMount(() => {
-        // Inicializar selected si es necesario
-        internalSelected = Array.isArray(internalSelected)
-            ? [...internalSelected]
-            : [];
         document.addEventListener("click", handleClickOutside);
     });
     onDestroy(() => {
@@ -55,10 +51,16 @@
 
 <div {name} class="relative w-full" bind:this={container}>
     <!-- Selector principal -->
-    <button type="button" class="select-multiple-btn" on:click={toggleDropdown}>
+    <button
+        type="button"
+        class="select-multiple-btn"
+        aria-expanded={open}
+        aria-controls="{name}-options"
+        on:click={toggleDropdown}
+    >
         <span class="truncate text-left block">
-            {#if internalSelected.length > 0}
-                {internalSelected.map((val) => val.label).join(", ")}
+            {#if selected.length > 0}
+                {selected.map((val) => val.label).join(", ")}
             {:else}
                 <span class="text-gray-400">{placeholder}</span>
             {/if}
@@ -80,6 +82,7 @@
     {#if open}
         <!-- Lista de opciones -->
         <div
+            id="{name}-options"
             class="absolute z-10 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-md max-h-48 overflow-auto"
         >
             {#each options as option}

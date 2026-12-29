@@ -57,4 +57,89 @@ test.describe('Ventas - buscador de productos', () => {
 
         await expect(page.locator('#sale-product')).toBeFocused();
     });
+
+    test('el buscador de cliente permite recorrer, elegir y cerrar resultados con teclado', async ({ page }) => {
+        await page.route('**/persons/search?**', async (route) => {
+            const url = new URL(route.request().url());
+            if (url.searchParams.get('type') !== '2') return route.continue();
+            await route.fulfill({
+                contentType: 'application/json',
+                body: JSON.stringify({
+                    data: [
+                        { id: 901, person_corpname: 'Cliente Alfa', person_ruc: '800001' },
+                        { id: 902, person_corpname: 'Cliente Beta', person_ruc: '800002' },
+                    ],
+                }),
+            });
+        });
+        await page.goto('/sales/create');
+
+        const client = page.locator('#sale-client');
+        await client.fill('cliente');
+        const options = page.getByRole('listbox', { name: 'Resultados de clientes' }).getByRole('option');
+        await expect(options).toHaveCount(2);
+
+        await client.press('ArrowDown');
+        await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+        await client.press('ArrowDown');
+        await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true');
+        await client.press('ArrowUp');
+        await expect(options.nth(0)).toHaveAttribute('aria-selected', 'true');
+        await client.press('Escape');
+        await expect(page.getByRole('listbox', { name: 'Resultados de clientes' })).toBeHidden();
+
+        await client.press('ArrowDown');
+        await client.press('Enter');
+        await expect(client).toHaveValue('Cliente Alfa');
+    });
+
+    test('el alta de cliente abre un modal sin formularios anidados', async ({ page }) => {
+        await page.route('**/countries*', (route) =>
+            route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+        );
+        await page.route('**/cities*', (route) =>
+            route.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+        );
+        await page.goto('/sales/create');
+        await page.getByRole('button', { name: 'Crear cliente' }).click();
+
+        const dialog = page.getByTestId('dialog-modal');
+        await expect(dialog).toBeVisible();
+        await expect(dialog.locator('form form')).toHaveCount(0);
+        await dialog.locator('form[method="dialog"] button').click();
+        await expect(dialog).toBeHidden();
+    });
+
+    test('seleccionar tipo de pago muestra sus datos y actualiza el selector', async ({ page }) => {
+        await page.goto('/sales/create');
+        await expect(page.locator('footer strong.tabular-nums')).toHaveText('0');
+
+        const paymentSelector = page.locator('[name="paymentTypes"]');
+        const button = paymentSelector.getByRole('button');
+        await expect(button).toContainText('Seleccione los tipos de pago');
+        await button.click();
+
+        const firstOption = paymentSelector.locator('label').first();
+        const optionLabel = (await firstOption.innerText()).trim();
+        await firstOption.locator('input[type="checkbox"]').check();
+
+        await expect(button).toContainText(optionLabel);
+        await expect(page.locator('input[id^="payment-"]')).toHaveCount(1);
+    });
+
+    test('el selector de pagos compartido conserva agregar y quitar en Compras', async ({ page }) => {
+        await page.goto('/purchases/create');
+
+        const selector = page.locator('[name="paymentTypes"]');
+        const button = selector.getByRole('button');
+        await button.click();
+
+        const option = selector.locator('label').first();
+        const label = (await option.innerText()).trim();
+        const checkbox = option.locator('input[type="checkbox"]');
+        await checkbox.check();
+        await expect(button).toContainText(label);
+        await checkbox.uncheck();
+        await expect(button).toContainText('Seleccione los tipos de pago');
+    });
 });

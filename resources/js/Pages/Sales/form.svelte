@@ -36,8 +36,9 @@
         proof_payments: type.proofPayments ?? [],
     }));
     let paymentTypesSelected = [];
-    let proofPaymentTypes = [];
+    let proofPaymentTypes = item?.proofPayments || [];
     let paymentSelectorKey = 0;
+    let selectedClientIndex = -1;
     let clientId = item?.person_id || "";
     let clientLabel = getClientLabel(item?.person);
     let clientSearch = clientLabel;
@@ -148,7 +149,7 @@
     }
 
     function money(value) {
-        return formatNumber(Math.round(Number(value) || 0));
+        return formatNumber(Math.round(Number(value) || 0)) || "0";
     }
 
     async function searchClients(term) {
@@ -165,8 +166,10 @@
                 params: { q: term.trim(), type: 2, limit: 8 },
                 headers: { "X-Requested-With": "XMLHttpRequest" },
             });
-            if (requestId === clientSearchSequence)
+            if (requestId === clientSearchSequence) {
                 clientResults = response.data.data || [];
+                selectedClientIndex = -1;
+            }
         } catch (error) {
             if (requestId === clientSearchSequence) handleApiError(error);
         } finally {
@@ -176,6 +179,7 @@
 
     function handleClientInput() {
         clientSearchSequence++;
+        selectedClientIndex = -1;
         if (clientSearch !== clientLabel) {
             clientId = "";
             form.person_id = "";
@@ -201,6 +205,37 @@
         clientSearch = label;
         clientResults = [];
         showClientResults = false;
+        selectedClientIndex = -1;
+    }
+
+    function handleClientKeydown(event) {
+        if (event.key === "Escape" && showClientResults) {
+            event.preventDefault();
+            showClientResults = false;
+            selectedClientIndex = -1;
+            return;
+        }
+
+        if (event.key === "ArrowDown" && clientResults.length) {
+            event.preventDefault();
+            showClientResults = true;
+            selectedClientIndex = Math.min(
+                selectedClientIndex + 1,
+                clientResults.length - 1,
+            );
+        } else if (event.key === "ArrowUp" && clientResults.length) {
+            event.preventDefault();
+            showClientResults = true;
+            selectedClientIndex =
+                selectedClientIndex <= 0
+                    ? clientResults.length - 1
+                    : selectedClientIndex - 1;
+        } else if (event.key === "Enter" && showClientResults) {
+            event.preventDefault();
+            const person =
+                clientResults[selectedClientIndex] || clientResults[0];
+            if (person) chooseClient(person);
+        }
     }
 
     function selectClient(event) {
@@ -222,22 +257,22 @@
 
     function filterProofPaymentTypes() {
         const existing = new Map(
-            proofPaymentTypes.map((payment) => [payment.value, payment]),
+            proofPaymentTypes.map((payment) => [String(payment.value), payment]),
         );
         proofPaymentTypes = paymentTypes
             .filter((type) =>
                 paymentTypesSelected.some(
-                    (selected) => selected.value === type.id,
+                    (selected) => String(selected.value) === String(type.id),
                 ),
             )
             .flatMap((type) =>
                 (type.proofPayments ?? []).map((proof) => ({
-                    ...existing.get(proof.id),
+                    ...existing.get(String(proof.id)),
                     label: proof.proof_payment_desc,
                     paymentTypeDesc: type.paymentTypeDesc,
                     value: proof.id,
-                    amount: existing.get(proof.id)?.amount ?? 0,
-                    td_pr_desc: existing.get(proof.id)?.td_pr_desc ?? "",
+                    amount: existing.get(String(proof.id))?.amount ?? 0,
+                    td_pr_desc: existing.get(String(proof.id))?.td_pr_desc ?? "",
                 })),
             );
     }
@@ -300,12 +335,32 @@
         );
     }
 
-    function handleValidationErrors(errors) {
-        const firstError = Object.values(errors)[0];
-        openAlerts(
-            Array.isArray(firstError) ? firstError[0] : "Error de validación",
-            "error",
+    function getFieldError(field) {
+        const error = form.errors?.[field];
+        return Array.isArray(error) ? error[0] : error;
+    }
+
+    function isInlineValidationError(field) {
+        return (
+            ["person_id", "sale_date", "sale_number", "till_id", "sale_details", "proofPayments"].includes(field) ||
+            /^sale_details\.\d+\.(product_id|sd_qty|sd_amount)$/.test(field) ||
+            /^proofPayments\.\d+\.(value|amount)$/.test(field)
         );
+    }
+
+    function handleValidationErrors(errors) {
+        const globalError = Object.entries(errors).find(
+            ([field]) => !isInlineValidationError(field),
+        );
+        if (globalError) {
+            const [, error] = globalError;
+            openAlerts(
+                Array.isArray(error) ? error[0] : error || "Error de validación",
+                "error",
+            );
+        } else if (!Object.keys(errors).length) {
+            openAlerts("Error de validación", "error");
+        }
     }
 
     function resetForm() {
@@ -402,7 +457,13 @@
         if (edit && item?.proofPayments) {
             paymentTypesSelected = item.proofPayments.map((payment) => ({
                 value: payment.payment_type_id,
-                label: payment.payment_type?.paymentTypeDesc || "",
+                label:
+                    payment.payment_type?.paymentTypeDesc ||
+                    paymentTypes.find(
+                        (type) =>
+                            String(type.id) === String(payment.payment_type_id),
+                    )?.paymentTypeDesc ||
+                    "",
             }));
             filterProofPaymentTypes();
         }
@@ -486,6 +547,13 @@
                         aria-autocomplete="list"
                         aria-expanded={showClientResults}
                         aria-controls="sale-client-results"
+                        aria-activedescendant={
+                            showClientResults &&
+                            selectedClientIndex >= 0 &&
+                            clientResults.length
+                            ? `sale-client-option-${clientResults[selectedClientIndex].id}`
+                            : undefined}
+                        on:keydown={handleClientKeydown}
                         required
                     />
                     <button
@@ -522,12 +590,15 @@
                                     Buscando clientes…
                                 </p>
                             {:else if clientResults.length}
-                                {#each clientResults as person (person.id)}
+                                {#each clientResults as person, index (person.id)}
                                     <button
+                                        id={`sale-client-option-${person.id}`}
                                         class="flex w-full items-center justify-between gap-3 p-3 text-left hover:bg-base-200"
+                                        class:bg-base-200={selectedClientIndex === index}
                                         type="button"
                                         role="option"
-                                        aria-selected="false"
+                                        aria-selected={selectedClientIndex === index}
+                                        on:mouseenter={() => (selectedClientIndex = index)}
                                         on:click={() => chooseClient(person)}
                                     >
                                         <span>{getClientLabel(person)}</span>
@@ -645,15 +716,17 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {#each saleDetails as detail (detail.id)}
+                    {#each saleDetails as detail, index (detail.id)}
                         <tr>
                             <td>
                                 <input
                                     class="input input-bordered input-sm w-24 text-center"
+                                    class:input-error={getFieldError(`sale_details.${index}.sd_qty`)}
                                     type="number"
                                     min={detail.allows_decimals ? "0.1" : "1"}
                                     step={detail.allows_decimals ? "0.1" : "1"}
                                     aria-label={`Cantidad de ${detail.product_name}`}
+                                    aria-invalid={!!getFieldError(`sale_details.${index}.sd_qty`)}
                                     value={detail.quantity}
                                     on:input={(event) =>
                                         updateDetail(
@@ -662,11 +735,21 @@
                                             event.currentTarget.value,
                                         )}
                                 />
+                                {#if getFieldError(`sale_details.${index}.sd_qty`)}
+                                    <p class="mt-1 text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.sd_qty`)}
+                                    </p>
+                                {/if}
                             </td>
                             <td>
                                 <span class="block font-medium">
                                     {detail.product_name}
                                 </span>
+                                {#if getFieldError(`sale_details.${index}.product_id`)}
+                                    <span class="mt-1 block text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.product_id`)}
+                                    </span>
+                                {/if}
                                 {#if detail.unit_name}<span
                                         class="text-xs opacity-60"
                                     >
@@ -683,10 +766,12 @@
                             <td class="text-right">
                                 <input
                                     class="input input-bordered input-sm w-32 text-right"
+                                    class:input-error={getFieldError(`sale_details.${index}.sd_amount`)}
                                     type="number"
                                     min="0"
                                     step="1"
                                     aria-label={`Precio unitario de ${detail.product_name}`}
+                                    aria-invalid={!!getFieldError(`sale_details.${index}.sd_amount`)}
                                     value={detail.product_selling_price}
                                     on:input={(event) =>
                                         updateDetail(
@@ -695,6 +780,11 @@
                                             event.currentTarget.value,
                                         )}
                                 />
+                                {#if getFieldError(`sale_details.${index}.sd_amount`)}
+                                    <p class="mt-1 text-xs text-error">
+                                        {getFieldError(`sale_details.${index}.sd_amount`)}
+                                    </p>
+                                {/if}
                             </td>
                             <td class="text-right font-semibold">
                                 {money(
@@ -773,6 +863,7 @@
                     <SelectMultiple
                         name="paymentTypes"
                         options={paymentTypesProcessed}
+                        bind:selected={paymentTypesSelected}
                         placeholder="Seleccione los tipos de pago"
                         on:change={handleChangePaymentType}
                     />
@@ -788,8 +879,13 @@
                 <div
                     class="flex max-h-32 flex-1 flex-wrap gap-3 overflow-y-auto"
                 >
-                    {#each proofPaymentTypes as payment (payment.value)}
+                    {#each proofPaymentTypes as payment, index (payment.value)}
                         <div class="min-w-36 flex-1">
+                            {#if getFieldError(`proofPayments.${index}.value`)}
+                                <p class="mb-1 text-xs text-error">
+                                    {getFieldError(`proofPayments.${index}.value`)}
+                                </p>
+                            {/if}
                             <label
                                 class="mb-1 block text-xs opacity-70"
                                 for={`payment-${payment.value}`}
@@ -799,9 +895,11 @@
                             <input
                                 id={`payment-${payment.value}`}
                                 class="input input-bordered input-sm w-full"
+                                class:input-error={getFieldError(`proofPayments.${index}.amount`)}
                                 type="number"
                                 min="0"
                                 step="0.01"
+                                aria-invalid={!!getFieldError(`proofPayments.${index}.amount`)}
                                 value={payment.amount}
                                 on:input={(event) =>
                                     updatePayment(
@@ -810,6 +908,11 @@
                                         event.currentTarget.value,
                                     )}
                             />
+                            {#if getFieldError(`proofPayments.${index}.amount`)}
+                                <p class="mt-1 text-xs text-error">
+                                    {getFieldError(`proofPayments.${index}.amount`)}
+                                </p>
+                            {/if}
                             {#if payment.paymentTypeDesc !== "Efectivo"}
                                 <input
                                     class="input input-bordered input-sm mt-1 w-full"
