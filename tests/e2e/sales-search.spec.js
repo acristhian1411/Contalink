@@ -137,6 +137,10 @@ test.describe('Ventas - buscador de productos', () => {
 
     test('el selector de pagos compartido conserva agregar y quitar en Compras', async ({ page }) => {
         await page.goto('/purchases/create');
+        const tour = page.locator('.driver-popover');
+        await expect(tour).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(tour).toBeHidden();
 
         const selector = page.locator('[name="paymentTypes"]');
         const button = selector.getByRole('button');

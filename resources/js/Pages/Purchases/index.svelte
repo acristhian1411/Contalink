@@ -147,6 +147,8 @@
     <Modal on:close={() => updateData()}>
         <Form
             {edit}
+            autoStartGuide={false}
+            userId={user?.id}
             {staticData}
             {userContext}
             {formConfig}
@@ -159,6 +161,8 @@
     <Modal on:close={() => updateData()}>
         <Form
             {edit}
+            autoStartGuide={false}
+            userId={user?.id}
             {item}
             {staticData}
             {userContext}
