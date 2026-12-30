@@ -1,5 +1,5 @@
 <script>
-    import { router } from '@inertiajs/svelte';
+    import { router } from "@inertiajs/svelte";
     import { Pagination, DeleteModal, Modal } from "@components/utilities/";
     import { Alert, ErrorAlert } from "@components/Alerts/";
     import { SearchIcon, SortIcon } from "@components/Icons/";
@@ -29,11 +29,15 @@
     $: order = filters?.order ?? "asc";
 
     function refresh(params = {}, replace = true) {
-        router.get('/purchases', { ...filters, ...params }, { preserveState: true, replace });
+        router.get(
+            "/purchases",
+            { ...filters, ...params },
+            { preserveState: true, replace },
+        );
     }
 
     function updateData() {
-        router.reload({ only: ['items'] });
+        router.reload({ only: ["items"] });
         closeModal();
     }
 
@@ -50,9 +54,14 @@
     function deleteRecord() {
         router.delete(`/purchases/${id}`, {
             onSuccess: () => {
-                OpenAlertMessage({ detail: { type: "delete", message: "Compra eliminada con éxito" } });
+                OpenAlertMessage({
+                    detail: {
+                        type: "delete",
+                        message: "Compra eliminada con éxito",
+                    },
+                });
                 openDeleteModal = false;
-                router.reload({ only: ['items'] });
+                router.reload({ only: ["items"] });
             },
         });
     }
@@ -79,7 +88,7 @@
     }
 
     function sortData(param) {
-        const nextOrder = orderBy === param && order === 'asc' ? 'desc' : 'asc';
+        const nextOrder = orderBy === param && order === "asc" ? "desc" : "asc";
         refresh({ sort_by: param, order: nextOrder });
     }
 
@@ -108,13 +117,18 @@
             type="text"
             class="grow"
             placeholder="Buscar"
-            value={filters.search ?? ''}
+            value={filters.search ?? ""}
             on:change={search}
         />
         <SearchIcon />
     </label>
     {#if user.permissions != undefined && user.permissions.includes("purchases.create")}
-        <button class="btn btn-primary" on:click={() => (_new = true)}>Agregar</button>
+        <button
+            class="btn btn-primary"
+            on:click={() => router.visit(`/purchases/create`)}
+        >
+            Agregar
+        </button>
     {/if}
 </div>
 {#if openAlert}
@@ -179,7 +193,9 @@
                     <th class="text-center text-lg">
                         <div class="flex items-center justify-center">
                             Estado
-                            <button on:click={() => sortData("purchase_status")}>
+                            <button
+                                on:click={() => sortData("purchase_status")}
+                            >
                                 <SortIcon />
                             </button>
                         </div>
@@ -190,41 +206,47 @@
                 {#each data as item, i (item.id)}
                     <tr class="hover">
                         <td>{i + 1}</td>
-                        <td class="text-center"
-                            >{item.person?.person_fname +
+                        <td class="text-center">
+                            {item.person?.person_fname +
                                 " " +
-                                item.person?.person_lastname}</td
-                        >
+                                item.person?.person_lastname}
+                        </td>
                         <td class="text-center">{item.purchase_date}</td>
-                        <td class="text-center"
-                            >{item.purchase_status == true ? "Procesado" : "Pendiente"}</td
-                        >
+                        <td class="text-center">
+                            {item.purchase_status == true
+                                ? "Procesado"
+                                : "Pendiente"}
+                        </td>
                         {#if user.permissions != undefined && user.permissions.includes("purchases.show")}
-                            <td
-                                ><button
+                            <td>
+                                <button
                                     class="btn btn-info"
-                                    on:click={() => router.visit(`/purchases/${item.id}`)}
-                                    >Mostrar</button
-                                ></td
-                            >
+                                    on:click={() =>
+                                        router.visit(`/purchases/${item.id}`)}
+                                >
+                                    Mostrar
+                                </button>
+                            </td>
                         {/if}
                         {#if user.permissions != undefined && user.permissions.includes("purchases.update")}
-                            <td
-                                ><button
+                            <td>
+                                <button
                                     class="btn btn-warning"
                                     on:click={() => openEditModal(item)}
-                                    >Editar</button
-                                ></td
-                            >
+                                >
+                                    Editar
+                                </button>
+                            </td>
                         {/if}
                         {#if user.permissions != undefined && user.permissions.includes("purchases.destroy")}
-                            <td
-                                ><button
+                            <td>
+                                <button
                                     class="btn btn-secondary"
                                     on:click={() => OpenDeleteModal(item.id)}
-                                    >Eliminar</button
-                                ></td
-                            >
+                                >
+                                    Eliminar
+                                </button>
+                            </td>
                         {/if}
                     </tr>
                 {/each}
