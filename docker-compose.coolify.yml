@@ -10,7 +10,7 @@ services:
       APP_DEBUG: "false"
       APP_KEY: ${APP_KEY:?Set APP_KEY in Coolify}
       APP_URL: https://${APP_DOMAIN:?Set APP_DOMAIN in Coolify}
-      VITE_COMPANY_NAME: https://${COMPANY_NAME:?Set COMPANY_NAME in Coolify}
+      VITE_COMPANY_NAME: ${VITE_COMPANY_NAME:?Set VITE_COMPANY_NAME in Coolify}
       APP_TIMEZONE: ${APP_TIMEZONE:-UTC}
       APP_LOCALE: ${APP_LOCALE:-es}
       APP_FALLBACK_LOCALE: ${APP_FALLBACK_LOCALE:-es}
