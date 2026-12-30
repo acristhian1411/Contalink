@@ -595,7 +595,7 @@
 
 <form bind:this={formElement} on:submit|preventDefault={handleSubmit}>
     <header
-        class="mb-5 flex flex-wrap items-center justify-between gap-3"
+        class="mb-5 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center"
         data-testid="sales-guide-heading"
     >
         <div>
@@ -610,14 +610,14 @@
             {#if !autoStartGuide && userId}
                 <HelpButton {userId} testId="help-button-modal" />
             {/if}
-            <button class="btn btn-ghost" type="button" on:click={cancelSale}>
+            <button class="btn btn-ghost min-h-11" type="button" on:click={cancelSale}>
                 Cancelar venta
             </button>
         </div>
     </header>
 
     <section
-        class="rounded-xl border border-base-300 bg-base-100 p-4 shadow-sm sm:p-6"
+        class="rounded-xl border border-base-300 bg-base-100 p-3 shadow-sm sm:p-6"
         aria-label="Datos de la venta"
     >
         <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -657,7 +657,7 @@
                         required
                     />
                     <button
-                        class="btn btn-square btn-primary"
+                        class="btn btn-square btn-primary min-h-11 min-w-11"
                         type="button"
                         aria-label="Buscar cliente"
                         on:click={() => (showPersonSearchForm = true)}
@@ -665,7 +665,7 @@
                         <SearchIcon />
                     </button>
                     <button
-                        class="btn btn-square btn-outline"
+                        class="btn btn-square btn-outline min-h-11 min-w-11"
                         type="button"
                         aria-label="Crear cliente"
                         on:click={OpenClientForm}
@@ -802,10 +802,10 @@
                 {form.errors.sale_details}
             </p>{/if}
         <div
-            class="mt-3 overflow-x-auto rounded-xl border border-base-300 bg-base-100"
+            class="mt-3 rounded-xl border border-base-300 bg-base-100"
             data-testid="sales-guide-details"
         >
-            <table class="table min-w-170">
+            <table class="table w-full sales-detail-table">
                 <thead>
                     <tr>
                         <th class="w-28">Cant.</th>
@@ -821,9 +821,10 @@
                 <tbody>
                     {#each saleDetails as detail, index (detail.id)}
                         <tr>
-                            <td>
+                            <td data-label="Cantidad">
+                                <span class="sales-cell-label">Cantidad</span>
                                 <input
-                                    class="input input-bordered input-sm w-24 text-center"
+                                    class="input input-bordered input-sm min-h-11 w-full text-center sm:w-24"
                                     class:input-error={getFieldError(`sale_details.${index}.sd_qty`)}
                                     type="number"
                                     min={detail.allows_decimals ? "0.1" : "1"}
@@ -844,7 +845,8 @@
                                     </p>
                                 {/if}
                             </td>
-                            <td>
+                            <td data-label="Producto">
+                                <span class="sales-cell-label">Producto</span>
                                 <span class="block font-medium">
                                     {detail.product_name}
                                 </span>
@@ -859,16 +861,18 @@
                                         {detail.unit_name}
                                     </span>{/if}
                             </td>
-                            <td>
+                            <td data-label="IVA">
+                                <span class="sales-cell-label">IVA</span>
                                 <span class="badge badge-ghost">
                                     {Number(detail.iva_type_percent)
                                         ? `${detail.iva_type_percent}%`
                                         : "Exenta"}
                                 </span>
                             </td>
-                            <td class="text-right">
+                            <td data-label="Precio unitario" class="text-right">
+                                <span class="sales-cell-label">Precio unitario</span>
                                 <input
-                                    class="input input-bordered input-sm w-32 text-right"
+                                    class="input input-bordered input-sm min-h-11 w-full text-right sm:w-32"
                                     class:input-error={getFieldError(`sale_details.${index}.sd_amount`)}
                                     type="number"
                                     min="0"
@@ -889,15 +893,16 @@
                                     </p>
                                 {/if}
                             </td>
-                            <td class="text-right font-semibold">
+                            <td data-label="Total" class="text-right font-semibold">
+                                <span class="sales-cell-label">Total</span>
                                 {money(
                                     Number(detail.product_selling_price) *
                                         Number(detail.quantity),
                                 )}
                             </td>
-                            <td class="text-right">
+                            <td data-label="Acciones" class="text-right">
                                 <button
-                                    class="btn btn-ghost btn-sm text-error"
+                                    class="btn btn-ghost btn-sm min-h-11 text-error"
                                     type="button"
                                     aria-label={`Quitar ${detail.product_name}`}
                                     on:click={() => removeDetail(detail.id)}
@@ -907,10 +912,11 @@
                             </td>
                         </tr>
                     {:else}
-                        <tr>
+                        <tr class="sales-empty-row">
                             <td
                                 colspan="6"
                                 class="py-10 text-center text-sm opacity-60"
+                                data-label="Productos"
                             >
                                 <strong class="mb-1 block text-base-content">
                                     Todavía no hay productos
@@ -956,7 +962,7 @@
     </section>
 
     <footer
-        class="sticky bottom-0 z-20 -mx-4 mt-6 border-t border-base-300 bg-base-100/95 p-4 shadow-lg backdrop-blur sm:-mx-6 sm:px-6"
+        class="static z-20 -mx-2 mt-6 border-t border-base-300 bg-base-100/95 p-3 shadow-lg backdrop-blur sm:sticky sm:bottom-0 sm:-mx-6 sm:p-4 sm:px-6"
     >
         <div class="flex flex-col gap-3 xl:flex-row xl:items-end">
             <fieldset
@@ -1041,10 +1047,10 @@
             {/if}
 
             <div
-                class="flex items-end justify-between gap-4 xl:ml-auto xl:justify-end"
+                class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-end sm:justify-between xl:ml-auto xl:justify-end"
             >
                 {#if proofPaymentTypes.length}
-                    <div class="text-right text-xs opacity-70">
+                    <div class="text-left text-xs opacity-70 sm:text-right">
                         <span class="block">
                             Recibido: Gs. {money(receivedAmount)}
                         </span>
@@ -1063,7 +1069,7 @@
                     </div>
                 {/if}
                 <div
-                    class="whitespace-nowrap text-right"
+                    class="whitespace-nowrap text-left sm:text-right"
                     data-testid="sales-guide-save"
                 >
                     <small class="block text-xs opacity-60">
@@ -1074,7 +1080,7 @@
                     </strong>
                 </div>
                 <button
-                    class="btn btn-primary min-w-36"
+                    class="btn btn-primary min-h-11 w-full sm:min-w-36 sm:w-auto"
                     type="submit"
                     data-testid="sales-save-button"
                     disabled={!canSave}

@@ -152,7 +152,7 @@
 
 <div class="relative" bind:this={root} data-testid="help-menu">
     <button
-        class="btn btn-ghost btn-sm"
+        class="btn btn-ghost btn-sm min-h-11"
         type="button"
         aria-label="Ayuda"
         aria-expanded={menuOpen}

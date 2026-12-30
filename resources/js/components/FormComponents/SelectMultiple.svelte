@@ -53,7 +53,7 @@
     <!-- Selector principal -->
     <button
         type="button"
-        class="select-multiple-btn"
+        class="select-multiple-btn min-h-11"
         aria-expanded={open}
         aria-controls="{name}-options"
         on:click={toggleDropdown}
@@ -87,7 +87,7 @@
         >
             {#each options as option}
                 <label
-                    class="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer text-gray-700 hover:bg-gray-100"
+                    class="flex min-h-11 items-center gap-2 px-3 py-2 text-sm cursor-pointer text-gray-700 hover:bg-gray-100"
                 >
                     <input
                         type="checkbox"

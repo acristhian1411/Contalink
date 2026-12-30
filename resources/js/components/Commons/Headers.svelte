@@ -50,11 +50,13 @@
 					on:click={toggleSidebar}
 					data-drawer-target="logo-sidebar"
 					data-drawer-toggle="logo-sidebar"
+					data-testid="sidebar-toggle"
 					aria-controls="logo-sidebar"
+					aria-expanded={$sidebarOpen}
+					aria-label={$sidebarOpen ? 'Cerrar menú' : 'Abrir menú'}
 					type="button"
-					class="inline-flex items-center rounded-lg p-2 text-sm text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600 "
+					class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg p-2 text-sm text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:text-gray-400 dark:hover:bg-gray-700 dark:focus:ring-gray-600"
 				>
-					<span class="sr-only">Open sidebar</span>
 					<svg
 						class="h-6 w-6"
 						aria-hidden="true"
@@ -69,12 +71,10 @@
 						></path>
 					</svg>
 				</button>
-				<Link href="/"
-					class="ml-3 flex md:mr-24"
-				>
-					<img src="/img/logo.webp" class="mr-2 h-10 w-10 rounded-full" alt="Company Logo" />
+				<Link href="/" class="ml-2 flex min-w-0 items-center sm:ml-3 md:mr-24">
+					<img src="/img/logo.webp" class="mr-2 h-9 w-9 shrink-0 rounded-full sm:h-10 sm:w-10" alt="Inicio" />
 					<span
-						class="self-center whitespace-nowrap text-xl font-semibold dark:text-white sm:text-2xl"
+						class="hidden max-w-56 truncate self-center whitespace-nowrap text-xl font-semibold dark:text-white sm:inline sm:text-2xl"
 						>{company_name}</span>
 				</Link>
 			</div>
@@ -86,7 +86,7 @@
 					<div>
 						<button
 							type="button"
-							class="flex rounded-full bg-gray-800 text-sm focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600"
+							class="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-gray-800 text-sm focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600"
 							aria-expanded="false"
 							data-dropdown-toggle="dropdown-user"
 						>
